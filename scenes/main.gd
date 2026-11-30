@@ -1,16 +1,10 @@
 # TODO: use LimboAI
 # TODO: ce serait pas plus intelligible de mettre du code dans des scripts de scenes ?
 # TODO: la rotation de la raquette au shot n'est pas bonne
-# TODO: supprimer les _in
 
 class_name Main
 extends Node3D
 
-signal player_score_updated(score: int)
-signal ai_score_updated(score: int)
-signal server_updated(server: int)
-signal status_message_updated(message: String)
-signal flash_message_updated(message: String)
 
 enum State { SERVE, PLAY, POINT, GAMEOVER }
 enum Shot { NORMAL, SMASH, DROP }
@@ -56,7 +50,6 @@ const PADDLE_HIT_MAX_HEIGHT: float = 0.55
 @export var ai_paddle_z_min: float = 0.5
 @export var ai_miss_probability: float = 0.12
 @export_category("Mouse and Camera")
-@export var mouse_sensitivity: float = 0.002
 @export var mouse_responsiveness: float = 30.0
 @export var camera_shake_intensity: float = 0.03
 
@@ -64,17 +57,16 @@ var _state: State = State.SERVE
 var _server: int = PLAYER_SIDE:
 	set(value):
 		_server = value
-		server_updated.emit(value)
+		hud.set_server_panel(_server)
 var _timer: float = 0.0
 var _status_message: String = "":
 	set(value):
 		_status_message = value
-		status_message_updated.emit(value)
+		hud.set_status_message(_status_message)
 var _flash_message: String = "":
 	set(value):
 		_flash_message = value
-		flash_message_updated.emit(value)
-
+		hud.set_flash_message(_flash_message)
 var _ball_position: Vector3 = Vector3.ZERO
 var _previous_ball_position: Vector3 = Vector3.ZERO
 var _ball_velocity: Vector3 = Vector3.ZERO
@@ -82,9 +74,8 @@ var _last_hitter: int = 0
 var _has_served_bounced: bool = false
 var _has_bounced: bool = false
 var _hit_count: int = 0
-var _is_drop_in_flight: bool = false
+var _is_drop: bool = false
 var _consecutive_player_drops: int = 0
-
 var _player_paddle_target_x: float = 0.0
 var _player_paddle_x: float = 0.0
 var _player_paddle_velocity_x: float = 0.0
@@ -95,8 +86,7 @@ var _player_paddle_velocity_z: float = 0.0
 var _player_score: int = 0:
 	set(value):
 		_player_score = value
-		player_score_updated.emit(value)
-
+		hud.set_player_score(_player_score)
 var _ai_paddle_target_x: float = 0.0
 var _ai_paddle_x: float = 0.0
 var _ai_paddle_velocity_x: float = 0.0
@@ -108,11 +98,9 @@ var _ai_positioning_error: float = 0.0
 var _ai_score: int = 0:
 	set(value):
 		_ai_score = value
-		ai_score_updated.emit(value)
-
+		hud.set_ai_score(_ai_score)
 var _camera_shake: float = 0.0
 var _mouse_motion: Vector2 = Vector2.ZERO
-var _base_mouse_sensitivity: float = 0.002
 
 @onready var camera_3d: Camera3D = $Camera3D
 @onready var paddle_player: Node3D = $PaddlePlayer
@@ -122,20 +110,15 @@ var _base_mouse_sensitivity: float = 0.002
 @onready var bounce_player: AudioStreamPlayer3D = $Sfx/BouncePlayer
 @onready var score_player: AudioStreamPlayer3D = $Sfx/ScorePlayer
 @onready var net_player: AudioStreamPlayer3D = $Sfx/NetPlayer
+@onready var hud: Hud = $Hud
 @onready var menu: Menu = $Menu
 
 
 func _ready() -> void:
 	menu.play_local.connect(_on_play_local)
-	#game_menu.ai_difficulty_changed.connect(set_difficulty)
-	#game_menu.mouse_sensitivity_changed.connect(_on_mouse_sensitivity_multiplier_changed)
-	# fullscreen
-	#var is_currently_fullscreen := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	#if bool(settings["fullscreen"]) != is_currently_fullscreen:
-	#	var target_mode := DisplayServer.WINDOW_MODE_FULLSCREEN if settings["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
-	#	DisplayServer.window_set_mode(target_mode)
-	_base_mouse_sensitivity = mouse_sensitivity
-	print("main _ready done.")
+	Settings.player_name_updated.connect(_on_player_name_updated)
+	Settings.load_settings()
+	set_difficulty(Settings.difficulty)
 
 
 func _input(event: InputEvent) -> void:
@@ -160,23 +143,19 @@ func _physics_process(delta: float) -> void:
 	_update_visuals(delta)
 
 
-func set_mouse_sensitivity(mouse_sensitivity_in: float) -> void:
-	mouse_sensitivity = mouse_sensitivity_in
-
-
-func set_difficulty(difficulty_in: int) -> void:
-	match difficulty_in:
-		0:
+func set_difficulty(difficulty: Settings.Difficulty) -> void:
+	match difficulty:
+		Settings.Difficulty.EASY:
 			ai_serve_timer = 1.8
 			ai_speed = 1.3
 			ai_forward_speed = 1.2
 			ai_miss_probability = 0.22
-		1:
+		Settings.Difficulty.NORMAL:
 			ai_serve_timer = 1.2
 			ai_speed = 1.7
 			ai_forward_speed = 1.7
 			ai_miss_probability = 0.12
-		2:
+		Settings.Difficulty.DIFFICULT:
 			ai_serve_timer = 0.8
 			ai_speed = 2.2
 			ai_forward_speed = 2.2
@@ -201,7 +180,7 @@ func _reset_serve() -> void:
 	_has_served_bounced = false
 	_has_bounced = false
 	_hit_count = 0
-	_is_drop_in_flight = false
+	_is_drop = false
 	_consecutive_player_drops = 0
 	_ball_velocity = Vector3.ZERO
 	
@@ -224,9 +203,9 @@ func _serve_state(delta: float) -> void:
 			_launch_serve(_ai_paddle_x)
 
 
-func _launch_serve(x_in: float) -> void:
+func _launch_serve(x: float) -> void:
 	_status_message = ""
-	_ball_velocity = Vector3((randf_range(-0.5, 0.5) - x_in) / 0.95, 0.0, serve_speed * -_server)
+	_ball_velocity = Vector3((randf_range(-0.5, 0.5) - x) / 0.95, 0.0, serve_speed * -_server)
 	_last_hitter = _server
 	_state = State.PLAY
 	_animate_paddle_swing(paddle_player if _server == PLAYER_SIDE else paddle_ai, 40.0)
@@ -306,10 +285,10 @@ func _play_state(delta: float) -> void:
 		else:
 			_has_bounced = true
 			# TODO: pas ouf de mettre ce code ici
-			if _is_drop_in_flight:
+			if _is_drop:
 				_ball_velocity.z *= 0.45
 				_ball_velocity.y *= 0.85
-				_is_drop_in_flight = false
+				_is_drop = false
 	
 	# shot
 	if _ball_velocity.z > 0.0 and _previous_ball_position.z < _previous_player_paddle_z and _ball_position.z >= _player_paddle_z:
@@ -325,13 +304,13 @@ func _play_state(delta: float) -> void:
 			_end_point(-_last_hitter, "Dehors !")
 
 
-func _choose_shot(side_in: int) -> Shot:
-	if side_in == PLAYER_SIDE:
+func _choose_shot(side: int) -> Shot:
+	if side == PLAYER_SIDE:
 		if _is_smash_requested():
 			return Shot.SMASH
 		if _is_drop_requested():
 			return Shot.DROP
-	elif side_in == AI_SIDE:
+	elif side == AI_SIDE:
 		var dice: float = randf()
 		if _ball_position.y > 0.28 and dice < 0.2:
 			return Shot.SMASH
@@ -392,8 +371,8 @@ func _update_server() -> void:
 func _update_player_paddle(delta: float) -> void:
 	_previous_player_paddle_z = _player_paddle_z
 
-	_player_paddle_target_x += _mouse_motion.x * mouse_sensitivity
-	_player_paddle_target_z += _mouse_motion.y * mouse_sensitivity
+	_player_paddle_target_x += _mouse_motion.x * Settings.mouse_sensitivity
+	_player_paddle_target_z += _mouse_motion.y * Settings.mouse_sensitivity
 	_mouse_motion = Vector2.ZERO
 	
 	if _state == State.SERVE and _server == PLAYER_SIDE:
@@ -465,8 +444,8 @@ func _animate_paddle_swing(paddle: Node3D, swing_degrees: float) -> void:
 	tween.tween_property(paddle, "rotation:x", 0.0, 0.2)
 
 
-func _play_hit_sound(shot_in: Shot) -> void:
-	match shot_in:
+func _play_hit_sound(shot: Shot) -> void:
+	match shot:
 		Shot.NORMAL:
 			hit_player.pitch_scale = 1.0
 			hit_player.volume_db = 0.0
@@ -495,29 +474,29 @@ func _on_play_local() -> void:
 	_start_new_game()
 
 
-func _on_mouse_sensitivity_multiplier_changed(multiplier: float) -> void:
-	set_mouse_sensitivity(_base_mouse_sensitivity * multiplier)
-	
+func _on_player_name_updated(player_name: String) -> void:
+	hud.set_player_name(player_name)
 
-func _try_hit_ball(side_in: int, x_in: float) -> void:
-	if not _has_bounced or _last_hitter == side_in:
+
+func _try_hit_ball(side: int, x: float) -> void:
+	if not _has_bounced or _last_hitter == side:
 		return
 	
-	var is_in_reach: bool = absf(_ball_position.x - x_in) <= PADDLE_HIT_HALF_WIDTH and _ball_position.y >= PADDLE_HIT_MIN_HEIGHT and _ball_position.y <= PADDLE_HIT_MAX_HEIGHT
+	var is_in_reach: bool = absf(_ball_position.x - x) <= PADDLE_HIT_HALF_WIDTH and _ball_position.y >= PADDLE_HIT_MIN_HEIGHT and _ball_position.y <= PADDLE_HIT_MAX_HEIGHT
 	
 	if not is_in_reach:
 		return
 	
-	var shot: Shot = _choose_shot(side_in)
+	var shot: Shot = _choose_shot(side)
 	_hit_count += 1
-	_last_hitter = side_in
+	_last_hitter = side
 	_has_bounced = false
-	_is_drop_in_flight = shot == Shot.DROP
-	if side_in == PLAYER_SIDE and shot != Shot.DROP:
+	_is_drop = shot == Shot.DROP
+	if side == PLAYER_SIDE and shot != Shot.DROP:
 		_consecutive_player_drops = 0
 	
-	var paddle_velocity_x: float = _player_paddle_velocity_x if side_in == PLAYER_SIDE else _ai_paddle_velocity_x
-	var hit_offset_ratio: float = (_ball_position.x - x_in) / PADDLE_HIT_HALF_WIDTH
+	var paddle_velocity_x: float = _player_paddle_velocity_x if side == PLAYER_SIDE else _ai_paddle_velocity_x
+	var hit_offset_ratio: float = (_ball_position.x - x) / PADDLE_HIT_HALF_WIDTH
 	var hit_height: float = maxf(_ball_position.y, 0.08)
 	var ball_speed: float = 0.0
 	var target_x: float = 0.0
@@ -528,7 +507,7 @@ func _try_hit_ball(side_in: int, x_in: float) -> void:
 		Shot.DROP:
 			ball_speed = drop_speed
 			target_depth = randf_range(0.22, 0.42)
-			if side_in == PLAYER_SIDE:
+			if side == PLAYER_SIDE:
 				# depuis le fond ou en série, l'amorti est plus long (donc plus facile à rattraper)
 				target_depth += (_player_paddle_z - paddle_z_min) * drop_back_penalty + _consecutive_player_drops * drop_streak_penalty
 				_consecutive_player_drops += 1
@@ -545,20 +524,20 @@ func _try_hit_ball(side_in: int, x_in: float) -> void:
 		_:
 			ball_speed = shot_speed + minf(_hit_count * 0.12, 2.2)
 			target_depth = randf_range(0.45, 1.15)
-			if side_in == PLAYER_SIDE:
-				target_x = clampf(x_in + hit_offset_ratio * 0.5 + paddle_velocity_x * 0.15, -0.65, 0.65)
+			if side == PLAYER_SIDE:
+				target_x = clampf(x + hit_offset_ratio * 0.5 + paddle_velocity_x * 0.15, -0.65, 0.65)
 			else:
 				target_x = randf_range(-0.6, 0.6)
 				if randf() < ai_miss_probability:
 					target_x = signf(target_x) * randf_range(0.85, 1.1)   # coup raté : dehors
 	
-	if side_in == PLAYER_SIDE:
+	if side == PLAYER_SIDE:
 		_ai_positioning_error = randf_range(-0.12, 0.12)
 	
 	# la balle est frappée à la hauteur et à la profondeur de la raquette
-	var paddle_z: float = _player_paddle_z if side_in == PLAYER_SIDE else _ai_paddle_z
+	var paddle_z: float = _player_paddle_z if side == PLAYER_SIDE else _ai_paddle_z
 	_ball_position = Vector3(_ball_position.x, hit_height, paddle_z)
-	_aim_ball_at_target(side_in, target_x, target_depth, ball_speed, net_clearance_margin)
+	_aim_ball_at_target(side, target_x, target_depth, ball_speed, net_clearance_margin)
 	
 	var swing_degrees: float = 40.0
 	if shot == Shot.DROP:
@@ -566,7 +545,7 @@ func _try_hit_ball(side_in: int, x_in: float) -> void:
 	elif shot == Shot.SMASH:
 		swing_degrees = 85.0
 		_camera_shake = camera_shake_intensity
-	_animate_paddle_swing(paddle_player if side_in == PLAYER_SIDE else paddle_ai, swing_degrees)
+	_animate_paddle_swing(paddle_player if side == PLAYER_SIDE else paddle_ai, swing_degrees)
 	_play_hit_sound(shot)
 	
 	if shot == Shot.SMASH:
@@ -615,7 +594,7 @@ func _predict_ai_interception() -> Vector2:
 				if has_bounced:
 					break               # second rebond : trop tard
 				has_bounced = true
-				if _is_drop_in_flight:
+				if _is_drop:
 					predicted_velocity.z *= 0.45
 					predicted_velocity.y *= 0.85
 		

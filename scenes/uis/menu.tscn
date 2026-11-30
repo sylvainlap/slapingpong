@@ -70,49 +70,66 @@ theme_override_font_sizes/font_size = 32
 text = "Paramètres"
 horizontal_alignment = 1
 
-[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=1341846886]
+[node name="PlayerNameContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=1341846886]
 custom_minimum_size = Vector2(384, 0)
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer" unique_id=1054181392]
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/PlayerNameContainer" unique_id=1054181392]
 custom_minimum_size = Vector2(256, 0)
 layout_mode = 2
 text = "Nom du joueur"
 
-[node name="PlayerNameLineEdit" type="LineEdit" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer" unique_id=395319148]
+[node name="PlayerNameLineEdit" type="LineEdit" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/PlayerNameContainer" unique_id=395319148]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Player"
 
-[node name="HBoxContainer2" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=842841355]
+[node name="VolumeContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=842841355]
 custom_minimum_size = Vector2(384, 0)
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer2" unique_id=959553900]
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/VolumeContainer" unique_id=959553900]
+custom_minimum_size = Vector2(256, 0)
+layout_mode = 2
+text = "Volume"
+
+[node name="VolumeSlider" type="HSlider" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/VolumeContainer" unique_id=1510045913]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.1
+value = 0.8
+
+[node name="MouseSensitivityContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=1837831013]
+custom_minimum_size = Vector2(384, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/MouseSensitivityContainer" unique_id=267633894]
 custom_minimum_size = Vector2(256, 0)
 layout_mode = 2
 text = "Sensibilité souris"
 
-[node name="MouseSensitivitySlider" type="HSlider" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer2" unique_id=1510045913]
+[node name="MouseSensitivitySlider" type="HSlider" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/MouseSensitivityContainer" unique_id=1919780670]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-min_value = 0.5
-max_value = 3.0
-step = 0.5
-value = 1.0
+min_value = 0.001
+max_value = 0.004
+step = 0.001
+value = 0.002
 
-[node name="HBoxContainer3" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=1796003429]
+[node name="DifficultyContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=1796003429]
 custom_minimum_size = Vector2(384, 0)
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer3" unique_id=1661565070]
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/DifficultyContainer" unique_id=1661565070]
 custom_minimum_size = Vector2(256, 0)
 layout_mode = 2
 text = "Difficulté de l'IA"
 
-[node name="DifficultyOptionButton" type="OptionButton" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer3" unique_id=221014673]
+[node name="DifficultyOptionButton" type="OptionButton" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/DifficultyContainer" unique_id=221014673]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -125,16 +142,16 @@ popup/item_1/id = 1
 popup/item_2/text = "Difficile"
 popup/item_2/id = 2
 
-[node name="HBoxContainer4" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=300795320]
+[node name="FullscreenContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer" unique_id=300795320]
 custom_minimum_size = Vector2(384, 0)
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer4" unique_id=808925557]
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/FullscreenContainer" unique_id=808925557]
 custom_minimum_size = Vector2(256, 0)
 layout_mode = 2
 text = "Plein écran"
 
-[node name="FullscreenCheckButton" type="CheckButton" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/HBoxContainer4" unique_id=661900421]
+[node name="FullscreenCheckButton" type="CheckButton" parent="CenterContainer/PanelContainer/MarginContainer/SettingsContainer/FullscreenContainer" unique_id=661900421]
 unique_name_in_owner = true
 layout_mode = 2
 
