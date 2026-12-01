@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://22h5ou8x768n"]
 
+[ext_resource type="Script" uid="uid://cx5yvpktxxfdw" path="res://scenes/ball/ball.gd" id="1_oqv3d"]
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tefeu"]
 albedo_color = Color(0.9607843, 0.9490196, 0.92156863, 1)
 
@@ -8,6 +10,7 @@ radius = 0.03
 height = 0.06
 
 [node name="Ball" type="Node3D" unique_id=110802111]
+script = ExtResource("1_oqv3d")
 
 [node name="BallMesh" type="MeshInstance3D" parent="." unique_id=1367959614]
 material_override = SubResource("StandardMaterial3D_tefeu")

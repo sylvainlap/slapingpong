@@ -3,7 +3,11 @@ extends Node
 signal player_name_updated(player_name: String)
 signal difficulty_updated(difficulty: Difficulty)
 
-enum Difficulty { EASY, NORMAL, DIFFICULT }
+enum Difficulty {
+	EASY,
+	NORMAL,
+	DIFFICULT,
+}
 
 const SETTINGS_FILE_PATH := "user://settings.cfg"
 

@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://bxv5r4lqf8tyy"]
 
 [ext_resource type="Texture2D" uid="uid://dh7gi3wvwx84f" path="res://assets/textures/table.png" id="1_qavd0"]
+[ext_resource type="Script" uid="uid://h4g78o33hhj4" path="res://scenes/table/table.gd" id="1_qxbf1"]
 [ext_resource type="Texture2D" uid="uid://n2iqbt8lu7u1" path="res://assets/textures/net.png" id="2_ov72x"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fqe7a"]
@@ -42,6 +43,7 @@ albedo_color = Color(0.54901963, 0.56078434, 0.6, 1)
 size = Vector3(0.05, 0.8, 0.05)
 
 [node name="Table" type="Node3D" unique_id=1184491034]
+script = ExtResource("1_qxbf1")
 
 [node name="TableTopMesh" type="MeshInstance3D" parent="." unique_id=78550560]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.018, 0)

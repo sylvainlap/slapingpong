@@ -11,17 +11,17 @@ var _tween: Tween
 @onready var flash_label: Label = %FlashLabel
 @onready var status_label: Label = %StatusLabel
 
+# TODO: player a / player b
 
 func set_player_name(player_name: String) -> void:
 	player_name_label.text = player_name
 
 
-func set_server_panel(server: int) -> void:
-	# TODO make PLAYER & AI global consts ?
-	if server == 1:
+func set_server_panel(server: Globals.TableSide) -> void:
+	if server == Globals.TableSide.A:
 		player_server_panel.modulate.a = 1.0
 		ai_server_panel.modulate.a = 0.0
-	elif server == -1:
+	elif server == Globals.TableSide.B:
 		player_server_panel.modulate.a = 0.0
 		ai_server_panel.modulate.a = 1.0
 
