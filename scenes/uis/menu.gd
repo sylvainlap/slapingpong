@@ -15,7 +15,7 @@ var _is_menu_opened: bool = false
 
 
 func _ready() -> void:
-	# TODO: set settings
+	_set_settings()
 	_open_menu()
 	print("menu _ready done.")
 
@@ -62,6 +62,14 @@ func _apply_settings() -> void:
 	Settings.difficulty = difficulty_option_button.selected as Settings.Difficulty
 	Settings.fullscreen = fullscreen_check_button.button_pressed
 	Settings.save_settings()
+
+
+func _set_settings() -> void:
+	player_name_line_edit.text = Settings.player_name
+	volume_slider.value = Settings.volume
+	mouse_sensitivity_slider.value = Settings.mouse_sensitivity
+	difficulty_option_button.selected = Settings.difficulty
+	fullscreen_check_button.button_pressed = Settings.fullscreen
 
 
 func _on_play_local_button_pressed() -> void:

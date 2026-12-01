@@ -5,7 +5,6 @@
 class_name Main
 extends Node3D
 
-
 enum State { SERVE, PLAY, POINT, GAMEOVER }
 enum Shot { NORMAL, SMASH, DROP }
 
@@ -117,8 +116,9 @@ var _mouse_motion: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	menu.play_local.connect(_on_play_local)
 	Settings.player_name_updated.connect(_on_player_name_updated)
-	Settings.load_settings()
-	set_difficulty(Settings.difficulty)
+	Settings.difficulty_updated.connect(_on_difficulty_updated)
+	_on_player_name_updated(Settings.player_name)
+	_on_difficulty_updated(Settings.difficulty)
 
 
 func _input(event: InputEvent) -> void:
@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	_update_visuals(delta)
 
 
-func set_difficulty(difficulty: Settings.Difficulty) -> void:
+func _set_difficulty(difficulty: Settings.Difficulty) -> void:
 	match difficulty:
 		Settings.Difficulty.EASY:
 			ai_serve_timer = 1.8
@@ -476,6 +476,10 @@ func _on_play_local() -> void:
 
 func _on_player_name_updated(player_name: String) -> void:
 	hud.set_player_name(player_name)
+
+
+func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
+	_set_difficulty(difficulty)
 
 
 func _try_hit_ball(side: int, x: float) -> void:

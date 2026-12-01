@@ -1,6 +1,7 @@
 extends Node
 
 signal player_name_updated(player_name: String)
+signal difficulty_updated(difficulty: Difficulty)
 
 enum Difficulty { EASY, NORMAL, DIFFICULT }
 
@@ -20,6 +21,7 @@ var mouse_sensitivity: float = 0.002:
 var difficulty: Difficulty = Difficulty.NORMAL:
 	set(value):
 		difficulty = value
+		difficulty_updated.emit(difficulty)
 var fullscreen: bool = false:
 	set(value):
 		fullscreen = value
@@ -27,6 +29,10 @@ var fullscreen: bool = false:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		else:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _ready() -> void:
+	load_settings()
 
 
 func save_settings() -> void:
