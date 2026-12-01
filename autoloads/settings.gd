@@ -41,13 +41,13 @@ func _ready() -> void:
 
 func save_settings() -> void:
 	var config_file := ConfigFile.new()
-	
+
 	config_file.set_value("settings", "player_name", player_name)
 	config_file.set_value("settings", "volume", volume)
 	config_file.set_value("settings", "mouse_sensitivity", mouse_sensitivity)
 	config_file.set_value("settings", "difficulty", difficulty)
 	config_file.set_value("settings", "fullscreen", fullscreen)
-	
+
 	config_file.save(SETTINGS_FILE_PATH)
 
 
@@ -55,7 +55,7 @@ func load_settings() -> void:
 	var config_file := ConfigFile.new()
 
 	var err: Error = config_file.load(SETTINGS_FILE_PATH)
-	
+
 	if err != OK:
 		return
 

@@ -110,7 +110,7 @@ func _input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	_update_player_paddle(delta)
 	_update_ai_paddle(delta)
-	
+
 	match _state:
 		State.SERVE:
 			_serve_state(delta)
@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 			_point_state(delta)
 		State.GAMEOVER:
 			_game_over_state(delta)
-			
+
 	_update_visuals(delta)
 
 
@@ -163,7 +163,7 @@ func _reset_serve() -> void:
 	_is_drop = false
 	_consecutive_player_drops = 0
 	ball.velocity = Vector3.ZERO
-	
+
 	if _server == Globals.local_side:
 		_status_message = "Clic pour servir\nSouris pour bouger\nSmash : clic gauche\nAmorti : clic droit"
 	else:
@@ -206,13 +206,13 @@ func _is_drop_requested() -> bool:
 
 func _play_state(delta: float) -> void:
 	ball.move(delta)
-	
+
 	# net
 	if ball.hits_net():
 		_play_net_sound()
 		_end_point(-_last_hitter, "Filet !")
 		return
-		
+
 	# bounced
 	var bounced: Globals.TableSide = ball.bounce()
 	if bounced != Globals.TableSide.NONE:
@@ -231,13 +231,21 @@ func _play_state(delta: float) -> void:
 				ball.velocity.z *= 0.45
 				ball.velocity.y *= 0.85
 				_is_drop = false
-	
+
 	# shot
-	if ball.velocity.z > 0.0 and ball.previous_position.z < _previous_paddle_a_z and ball.position.z >= _paddle_a_z:
+	if (
+		ball.velocity.z > 0.0
+		and ball.previous_position.z < _previous_paddle_a_z
+		and ball.position.z >= _paddle_a_z
+	):
 		_try_hit_ball(Globals.TableSide.A, _paddle_a_x)
-	elif ball.velocity.z < 0.0 and ball.previous_position.z > _previous_paddle_b_z and ball.position.z <= _paddle_b_z:
+	elif (
+		ball.velocity.z < 0.0
+		and ball.previous_position.z > _previous_paddle_b_z
+		and ball.position.z <= _paddle_b_z
+	):
 		_try_hit_ball(Globals.TableSide.B, _paddle_b_x)
-		
+
 	# out
 	if ball.is_out():
 		if _has_bounced:
@@ -258,14 +266,14 @@ func _choose_shot(table_side: int) -> Shot:
 			return Shot.SMASH
 		if _hit_count >= 1 and dice > 0.85:
 			return Shot.DROP
-	
+
 	return Shot.NORMAL
 
 
 func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 	if _state != State.PLAY:
 		return
-	
+
 	if winner == Globals.TableSide.A:
 		_player_a_score += 1
 	elif winner == Globals.TableSide.B:
@@ -274,14 +282,21 @@ func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 	_state = State.POINT
 	_timer = 2.0
 	_play_score_sound()
-	
-	var result_text: String = "Point pour toi !" if winner == Globals.TableSide.A else "Point pour l'IA"
+
+	var result_text: String = (
+		"Point pour toi !" if winner == Globals.TableSide.A else "Point pour l'IA"
+	)
 	_status_message = (reason + "\n" if reason != "" else "") + result_text
-	
-	var has_reached_target: bool = _player_a_score >= points_to_win or _player_b_score >= points_to_win
+
+	var has_reached_target: bool = (
+		_player_a_score >= points_to_win or _player_b_score >= points_to_win
+	)
 	if has_reached_target and absi(_player_a_score - _player_b_score) >= 2:
 		_state = State.GAMEOVER
-		_status_message = ("Victoire !" if _player_a_score > _player_b_score else "Défaite...") + "\nClic pour rejouer"
+		_status_message = (
+			("Victoire !" if _player_a_score > _player_b_score else "Défaite...")
+			+ "\nClic pour rejouer"
+		)
 
 
 func _let_ball_fall(delta: float) -> void:
@@ -316,29 +331,29 @@ func _update_player_paddle(delta: float) -> void:
 	_paddle_a_target_x += _mouse_motion.x * Settings.mouse_sensitivity
 	_paddle_a_target_z += _mouse_motion.y * Settings.mouse_sensitivity
 	_mouse_motion = Vector2.ZERO
-	
+
 	if _state == State.SERVE and _server == Globals.TableSide.A:
 		_paddle_a_target_z = paddle_z_max
-	
+
 	_paddle_a_target_x = clampf(_paddle_a_target_x, paddle_x_min, paddle_x_max)
 	_paddle_a_target_z = clampf(_paddle_a_target_z, paddle_z_min, paddle_z_max)
-	
+
 	var weight: float = 1.0 - exp(-mouse_responsiveness * delta)
 	var nx: float = lerpf(_paddle_a_x, _paddle_a_target_x, weight)
 	var nz: float = lerpf(_paddle_a_z, _paddle_a_target_z, weight)
-	
+
 	_paddle_a_velocity_x = (nx - _paddle_a_x) / delta
-	
+
 	_paddle_a_x = nx
 	_paddle_a_z = nz
 
 
 func _update_ai_paddle(delta: float) -> void:
 	_previous_paddle_b_z = _paddle_b_z
-	
+
 	var target_x: float = 0.0
 	var target_z: float = -paddle_z_max
-	
+
 	if _state == State.PLAY and ball.velocity.z < 0.0 and _last_hitter == Globals.TableSide.A:
 		# elle avance seulement pour intercepter la balle
 		var interception: Vector2 = _predict_ai_interception()
@@ -346,15 +361,15 @@ func _update_ai_paddle(delta: float) -> void:
 		target_z = interception.y
 	elif _state == State.SERVE and _server == Globals.TableSide.B:
 		target_x = ball.position.x
-	
+
 	_paddle_b_target_x = clampf(target_x, paddle_x_min, paddle_x_max)
 	_paddle_b_target_z = clampf(target_z, -paddle_z_max, -ai_paddle_z_min)
-	
+
 	var nx := move_toward(_paddle_b_x, _paddle_b_target_x, delta * ai_speed)
 	var nz := move_toward(_paddle_b_z, _paddle_b_target_z, delta * ai_forward_speed)
-	
+
 	_paddle_b_velocity_x = (nx - _paddle_b_x) / delta
-	
+
 	_paddle_b_x = nx
 	_paddle_b_z = nz
 
@@ -362,10 +377,14 @@ func _update_ai_paddle(delta: float) -> void:
 func _update_visuals(delta: float) -> void:
 	paddle_a.position = Vector3(_paddle_a_x, paddle_y, _paddle_a_z)
 	paddle_b.position = Vector3(_paddle_b_x, paddle_y, _paddle_b_z)
-	
-	paddle_a.rotation.z = lerpf(paddle_a.rotation.z, clampf(-_paddle_a_velocity_x * 0.12, -0.45, 0.45), delta * 12.0)
-	paddle_b.rotation.z = lerpf(paddle_b.rotation.z, clampf(-_paddle_b_velocity_x * 0.12, -0.45, 0.45), delta * 12.0)
-	
+
+	paddle_a.rotation.z = lerpf(
+		paddle_a.rotation.z, clampf(-_paddle_a_velocity_x * 0.12, -0.45, 0.45), delta * 12.0
+	)
+	paddle_b.rotation.z = lerpf(
+		paddle_b.rotation.z, clampf(-_paddle_b_velocity_x * 0.12, -0.45, 0.45), delta * 12.0
+	)
+
 	camera_3d.position.x = lerpf(camera_3d.position.x, ball.position.x * 0.15, delta * 2.0)
 	camera_3d.look_at(Vector3(0, 0.05, 0))
 
@@ -430,12 +449,16 @@ func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
 func _try_hit_ball(table_side: Globals.TableSide, x: float) -> void:
 	if not _has_bounced or _last_hitter == table_side:
 		return
-	
-	var is_in_reach: bool = absf(ball.position.x - x) <= PADDLE_HIT_HALF_WIDTH and ball.position.y >= PADDLE_HIT_MIN_HEIGHT and ball.position.y <= PADDLE_HIT_MAX_HEIGHT
-	
+
+	var is_in_reach: bool = (
+		absf(ball.position.x - x) <= PADDLE_HIT_HALF_WIDTH
+		and ball.position.y >= PADDLE_HIT_MIN_HEIGHT
+		and ball.position.y <= PADDLE_HIT_MAX_HEIGHT
+	)
+
 	if not is_in_reach:
 		return
-	
+
 	var shot: Shot = _choose_shot(table_side)
 	_hit_count += 1
 	_last_hitter = table_side
@@ -443,51 +466,63 @@ func _try_hit_ball(table_side: Globals.TableSide, x: float) -> void:
 	_is_drop = shot == Shot.DROP
 	if table_side == Globals.TableSide.A and shot != Shot.DROP:
 		_consecutive_player_drops = 0
-	
-	var paddle_velocity_x: float = _paddle_a_velocity_x if table_side == Globals.TableSide.A else _paddle_b_velocity_x
+
+	var paddle_velocity_x: float = (
+		_paddle_a_velocity_x if table_side == Globals.TableSide.A else _paddle_b_velocity_x
+	)
 	var hit_offset_ratio: float = (ball.position.x - x) / PADDLE_HIT_HALF_WIDTH
 	var hit_height: float = maxf(ball.position.y, 0.08)
 	var ball_speed: float = 0.0
 	var target_x: float = 0.0
 	var target_depth: float = 0.0
 	var net_clearance_margin: float = 0.1
-	
+
 	match shot:
 		Shot.DROP:
 			ball_speed = drop_speed
 			target_depth = randf_range(0.22, 0.42)
 			if table_side == Globals.TableSide.A:
 				# depuis le fond ou en série, l'amorti est plus long (donc plus facile à rattraper)
-				target_depth += (_paddle_a_z - paddle_z_min) * drop_back_penalty + _consecutive_player_drops * drop_streak_penalty
+				target_depth += (
+					(_paddle_a_z - paddle_z_min) * drop_back_penalty
+					+ _consecutive_player_drops * drop_streak_penalty
+				)
 				_consecutive_player_drops += 1
 			target_x = clampf(ball.position.x + hit_offset_ratio * 0.3, -0.55, 0.55)
 		Shot.SMASH:
 			ball_speed = smash_speed + minf(_hit_count * 0.08, 0.8)
 			target_depth = randf_range(0.9, 1.22)
-			target_x = clampf(ball.position.x + hit_offset_ratio * 0.7 + paddle_velocity_x * 0.25, -0.7, 0.7)
+			target_x = clampf(
+				ball.position.x + hit_offset_ratio * 0.7 + paddle_velocity_x * 0.25, -0.7, 0.7
+			)
 			net_clearance_margin = 0.04
 			# risque : un smash sur une balle basse finit souvent dans le filet ou trop long
-			var is_smash_missed: bool = (hit_height < 0.18 and randf() < smash_low_ball_miss_probability) or randf() < smash_miss_probability
+			var is_smash_missed: bool = (
+				(hit_height < 0.18 and randf() < smash_low_ball_miss_probability)
+				or randf() < smash_miss_probability
+			)
 			if is_smash_missed:
 				target_depth = Table.HALF_LENGTH + 0.4
 		_:
 			ball_speed = shot_speed + minf(_hit_count * 0.12, 2.2)
 			target_depth = randf_range(0.45, 1.15)
 			if table_side == Globals.TableSide.A:
-				target_x = clampf(x + hit_offset_ratio * 0.5 + paddle_velocity_x * 0.15, -0.65, 0.65)
+				target_x = clampf(
+					x + hit_offset_ratio * 0.5 + paddle_velocity_x * 0.15, -0.65, 0.65
+				)
 			else:
 				target_x = randf_range(-0.6, 0.6)
 				if randf() < ai_miss_probability:
-					target_x = signf(target_x) * randf_range(0.85, 1.1)   # coup raté : dehors
-	
+					target_x = signf(target_x) * randf_range(0.85, 1.1)  # coup raté : dehors
+
 	if table_side == Globals.TableSide.A:
 		_ai_positioning_error = randf_range(-0.12, 0.12)
-	
+
 	# la balle est frappée à la hauteur et à la profondeur de la raquette
 	var paddle_z: float = _paddle_a_z if table_side == Globals.TableSide.A else _paddle_b_z
 	ball.position = Vector3(ball.position.x, hit_height, paddle_z)
 	_aim_ball_at_target(table_side, target_x, target_depth, ball_speed, net_clearance_margin)
-	
+
 	var swing_degrees: float = 40.0
 	if shot == Shot.DROP:
 		swing_degrees = 15.0
@@ -496,16 +531,23 @@ func _try_hit_ball(table_side: Globals.TableSide, x: float) -> void:
 		_camera_shake = camera_shake_intensity
 	_animate_paddle_swing(table_side, swing_degrees)
 	_play_hit_sound(shot)
-	
+
 	if shot == Shot.SMASH:
 		_flash_message = "Smash !"
 	elif shot == Shot.DROP:
 		_flash_message = "Amorti..."
 
 
-## Calcule la vitesse de la balle pour qu'elle rebondisse en (target_x, profondeur voulue de l'autre côté)
-## en passant au-dessus du filet. Si le filet n'est pas franchi, la cible est reculée par pas de 10 cm.
-func _aim_ball_at_target(hitter_side: int, target_x: float, target_depth_from_net: float, ball_speed: float, net_clearance_margin: float) -> void:
+## Calcule la vitesse de la balle pour qu'elle rebondisse en
+## (target_x, profondeur voulue de l'autre côté) en passant au-dessus du filet.
+## Si le filet n'est pas franchi, la cible est reculée par pas de 10 cm.
+func _aim_ball_at_target(
+	hitter_side: int,
+	target_x: float,
+	target_depth_from_net: float,
+	ball_speed: float,
+	net_clearance_margin: float
+) -> void:
 	var start_z := ball.position.z
 	var start_height := ball.position.y
 	var current_depth := target_depth_from_net
@@ -513,13 +555,22 @@ func _aim_ball_at_target(hitter_side: int, target_x: float, target_depth_from_ne
 	var flight_time := 1.0
 	for attempt in 8:
 		flight_time = absf(-hitter_side * current_depth - start_z) / ball_speed
-		vertical_speed = (ball.RADIUS - start_height - 0.5 * ball.gravity * flight_time * flight_time) / flight_time
+		vertical_speed = (
+			(ball.RADIUS - start_height - 0.5 * ball.gravity * flight_time * flight_time)
+			/ flight_time
+		)
 		var flight_time_to_net := absf(start_z) / ball_speed
-		var height_at_net := start_height + vertical_speed * flight_time_to_net + 0.5 * ball.gravity * flight_time_to_net * flight_time_to_net
+		var height_at_net := (
+			start_height
+			+ vertical_speed * flight_time_to_net
+			+ 0.5 * ball.gravity * flight_time_to_net * flight_time_to_net
+		)
 		if height_at_net > Table.NET_HEIGHT + net_clearance_margin:
 			break
 		current_depth = minf(current_depth + 0.1, maxf(current_depth, Table.HALF_LENGTH - 0.1))
-	ball.velocity = Vector3((target_x - ball.position.x) / flight_time, vertical_speed, -hitter_side * ball_speed)
+	ball.velocity = Vector3(
+		(target_x - ball.position.x) / flight_time, vertical_speed, -hitter_side * ball_speed
+	)
 
 
 func _predict_ai_interception() -> Vector2:
@@ -528,11 +579,11 @@ func _predict_ai_interception() -> Vector2:
 	var has_bounced: bool = _has_bounced
 	var step: float = 1.0 / 60.0
 	var best_interception: Vector2 = Vector2(predicted_position.x, -paddle_z_max)
-	
+
 	for i in 180:
 		predicted_velocity.y += ball.gravity * step
 		predicted_position += predicted_velocity * step
-		
+
 		if ball.is_landing_on_table(predicted_position, predicted_velocity):
 			predicted_position.y = ball.RADIUS
 			predicted_velocity.y = -predicted_velocity.y * ball.bounce_restitution
@@ -540,18 +591,25 @@ func _predict_ai_interception() -> Vector2:
 			predicted_velocity.z *= ball.bounce_damping
 			if predicted_position.z < 0.0:
 				if has_bounced:
-					break               # second rebond : trop tard
+					break  # second rebond : trop tard
 				has_bounced = true
 				if _is_drop:
 					predicted_velocity.z *= 0.45
 					predicted_velocity.y *= 0.85
-		
-		var is_reachable: bool = has_bounced and predicted_position.y >= 0.0 and predicted_position.y <= 0.5 and predicted_position.z < -0.25
+
+		var is_reachable: bool = (
+			has_bounced
+			and predicted_position.y >= 0.0
+			and predicted_position.y <= 0.5
+			and predicted_position.z < -0.25
+		)
 		if is_reachable:
-			best_interception = Vector2(predicted_position.x, clampf(predicted_position.z, -paddle_z_max, -ai_paddle_z_min))
+			best_interception = Vector2(
+				predicted_position.x, clampf(predicted_position.z, -paddle_z_max, -ai_paddle_z_min)
+			)
 			if predicted_position.z <= -1.3:
 				return best_interception
-		
+
 		if predicted_position.z < -2.4 or predicted_position.y < -0.5:
 			break
 	return best_interception

@@ -11,9 +11,11 @@ enum Controller {
 	REMOTE,
 }
 
-var controllers: Dictionary[TableSide, Controller] = { TableSide.A: Controller.LOCAL, TableSide.B: Controller.AI }
+var controllers: Dictionary[TableSide, Controller] = {
+	TableSide.A: Controller.LOCAL, TableSide.B: Controller.AI
+}
 var local_side: TableSide = TableSide.A
 
 
 func opponent(side: TableSide) -> TableSide:
-		return -side as TableSide
+	return -side as TableSide

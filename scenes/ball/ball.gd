@@ -21,26 +21,34 @@ func move(delta: float) -> void:
 
 
 func bounce() -> Globals.TableSide:
-	if is_landing_on_table(position, velocity):
-		position.y = RADIUS
-		velocity.y = -velocity.y * bounce_restitution
-		velocity.x *= bounce_damping
-		velocity.z *= bounce_damping
-		
-		if position.z > 0.0:
-			return Globals.TableSide.A
-		else:
-			return Globals.TableSide.B
-	else:
+	if not is_landing_on_table(position, velocity):
 		return Globals.TableSide.NONE
+
+	position.y = RADIUS
+	velocity.y = -velocity.y * bounce_restitution
+	velocity.x *= bounce_damping
+	velocity.z *= bounce_damping
+
+	if position.z > 0.0:
+		return Globals.TableSide.A
+	return Globals.TableSide.B
 
 
 func is_landing_on_table(position_in: Vector3, velocity_in: Vector3) -> bool:
-	return velocity_in.y < 0.0 and position_in.y <= RADIUS and absf(position_in.x) <= Table.HALF_WIDTH and absf(position_in.z) <= Table.HALF_LENGTH
+	return (
+		velocity_in.y < 0.0
+		and position_in.y <= RADIUS
+		and absf(position_in.x) <= Table.HALF_WIDTH
+		and absf(position_in.z) <= Table.HALF_LENGTH
+	)
 
 
 func is_out() -> bool:
-	return absf(position.x) > out_of_play_x or position.y < out_of_play_y or absf(position.z) > out_of_play_z
+	return (
+		absf(position.x) > out_of_play_x
+		or position.y < out_of_play_y
+		or absf(position.z) > out_of_play_z
+	)
 
 
 func hits_net() -> bool:
