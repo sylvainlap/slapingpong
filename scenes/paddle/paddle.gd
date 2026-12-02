@@ -12,6 +12,7 @@ const HIT_MAX_HEIGHT: float = 0.5
 @export var depth_max: float = 1.7
 @export var speed: float = 4.0
 @export var responsiveness: float = 30.0
+@export var tilt: float = 0.2
 @export var table_side: Globals.TableSide = Globals.TableSide.NONE
 
 var previous_position: Vector3 = Vector3.ZERO
@@ -30,9 +31,7 @@ func move(target_position: Vector3, delta: float) -> void:
 
 	position += step
 	velocity = (position - previous_position) / delta
-
-	# TODO: pas sûr que le manche aille dans la bonne direction
-	rotation.z = lerpf(rotation.z, clampf(-velocity.x * 0.12, -0.45, 0.45), delta * 12.0)
+	rotation.z = lerpf(rotation.z, velocity.x * tilt * table_side, weight)
 
 
 func swing(shot: Globals.Shot) -> void:
