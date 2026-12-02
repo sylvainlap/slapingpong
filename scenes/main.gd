@@ -100,11 +100,11 @@ func _set_difficulty(difficulty: Settings.Difficulty) -> void:
 		Settings.Difficulty.NORMAL:
 			ai_serve_timer = 1.2
 			ai_miss_probability = 0.12
-			paddle_b.speed = 4.0
+			paddle_b.speed = 2.0
 		Settings.Difficulty.DIFFICULT:
 			ai_serve_timer = 0.8
 			ai_miss_probability = 0.05
-			paddle_b.speed = 8.0
+			paddle_b.speed = 4.0
 
 
 func _start_new_game() -> void:
