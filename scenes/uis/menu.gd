@@ -17,7 +17,6 @@ var _is_menu_opened: bool = false
 func _ready() -> void:
 	_set_settings()
 	_open_menu()
-	print("menu _ready done.")
 
 
 func _input(event: InputEvent) -> void:

@@ -17,6 +17,9 @@ const HIT_MAX_HEIGHT: float = 0.5
 var previous_position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
 
+@onready var animation_player: AnimationPlayer = $AnimationPlayer
+@onready var hit_audio_stream_player_3d: AudioStreamPlayer3D = $HitAudioStreamPlayer3D
+
 
 func move(target_position: Vector3, delta: float) -> void:
 	previous_position = position
@@ -32,23 +35,21 @@ func move(target_position: Vector3, delta: float) -> void:
 	rotation.z = lerpf(rotation.z, clampf(-velocity.x * 0.12, -0.45, 0.45), delta * 12.0)
 
 
-func animate_paddle_swing(shot: Globals.Shot) -> void:
-	var swing_degrees: float = 0.0
-
+func swing(shot: Globals.Shot) -> void:
 	if shot == Globals.Shot.NORMAL:
-		swing_degrees = 40.0
-		scale = Vector3.ONE * 1.5
+		animation_player.play("normal")
+		hit_audio_stream_player_3d.pitch_scale = 1.0
+		hit_audio_stream_player_3d.volume_db = 0.0
 	elif shot == Globals.Shot.SMASH:
-		swing_degrees = 85.0
-		scale = Vector3.ONE * 2.0
+		animation_player.play("smash")
+		hit_audio_stream_player_3d.pitch_scale = 0.8
+		hit_audio_stream_player_3d.volume_db = 4.0
 	elif shot == Globals.Shot.DROP:
-		swing_degrees = 15.0
-		scale = Vector3.ONE * 1.2
+		animation_player.play("drop")
+		hit_audio_stream_player_3d.pitch_scale = 1.2
+		hit_audio_stream_player_3d.volume_db = -4.0
 
-	rotation.x = deg_to_rad(swing_degrees)
-	var tween: Tween = create_tween().set_parallel(true)
-	tween.tween_property(self, "scale", Vector3.ONE, 0.2)
-	tween.tween_property(self, "rotation:x", 0.0, 0.2)
+	hit_audio_stream_player_3d.play()
 
 
 func clamp_to_zone(target_position: Vector3) -> Vector3:

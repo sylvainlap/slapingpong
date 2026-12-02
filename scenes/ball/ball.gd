@@ -13,6 +13,9 @@ const RADIUS: float = 0.03
 var previous_position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
 
+@onready var bounce_audio_stream_player_3d: AudioStreamPlayer3D = $BounceAudioStreamPlayer3D
+@onready var net_audio_stream_player_3d: AudioStreamPlayer3D = $NetAudioStreamPlayer3D
+
 
 func move(delta: float) -> void:
 	previous_position = position
@@ -29,8 +32,11 @@ func bounce() -> Globals.TableSide:
 	velocity.x *= bounce_damping
 	velocity.z *= bounce_damping
 
+	bounce_audio_stream_player_3d.play()
+
 	if position.z > 0.0:
 		return Globals.TableSide.A
+
 	return Globals.TableSide.B
 
 
@@ -56,6 +62,7 @@ func hits_net() -> bool:
 		var crossing_fraction: float = previous_position.z / (previous_position.z - position.z)
 		var at_net: Vector3 = previous_position.lerp(position, crossing_fraction)
 		if at_net.y < Table.NET_HEIGHT + RADIUS / 2.0 and absf(at_net.x) < Table.HALF_NET_WIDTH:
+			net_audio_stream_player_3d.play()
 			return true
 
 	return false

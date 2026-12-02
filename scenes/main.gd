@@ -3,7 +3,6 @@ extends Node3D
 
 enum State { SERVE, PLAY, POINT, GAMEOVER }
 
-@export_category("Serve and Play")
 @export var points_to_win: int = 11
 @export var serve_ball_height: float = 0.25
 @export var serve_speed: float = 2.9
@@ -15,10 +14,8 @@ enum State { SERVE, PLAY, POINT, GAMEOVER }
 @export var smash_miss_probability: float = 0.06
 @export var drop_back_penalty: float = 0.2
 @export var drop_streak_penalty: float = 0.12
-@export_category("AI")
 @export var ai_serve_timer: float = 1.2
 @export var ai_miss_probability: float = 0.12
-@export_category("Camera")
 @export var camera_shake_intensity: float = 0.03
 
 var _state: State = State.SERVE
@@ -59,10 +56,7 @@ var _ai_positioning_error: float = 0.0
 @onready var paddle_a: Paddle = $PaddleA
 @onready var paddle_b: Paddle = $PaddleB
 @onready var ball: Ball = $Ball
-@onready var hit_player: AudioStreamPlayer3D = $Sfx/HitPlayer
-@onready var bounce_player: AudioStreamPlayer3D = $Sfx/BouncePlayer
-@onready var score_player: AudioStreamPlayer3D = $Sfx/ScorePlayer
-@onready var net_player: AudioStreamPlayer3D = $Sfx/NetPlayer
+@onready var score_audio_stream_player_3d: AudioStreamPlayer3D = $ScoreAudioStreamPlayer3D
 @onready var hud: Hud = $Hud
 @onready var menu: Menu = $Menu
 
@@ -160,18 +154,20 @@ func _launch_serve(paddle: Paddle) -> void:
 	)
 	_last_hitter = paddle.table_side
 	_state = State.PLAY
-	paddle.animate_paddle_swing(Globals.Shot.NORMAL)
-	_play_hit_sound(Globals.Shot.NORMAL)
+	paddle.swing(Globals.Shot.NORMAL)
 
 
+# TODO: move to a mouse controller
 func _is_click_just_pressed() -> bool:
 	return Input.is_action_just_pressed("smash")
 
 
+# TODO: move to a mouse controller
 func _is_smash_requested() -> bool:
 	return Input.is_action_pressed("smash")
 
 
+# TODO: move to a mouse controller
 func _is_drop_requested() -> bool:
 	return Input.is_action_pressed("drop")
 
@@ -181,14 +177,12 @@ func _play_state(delta: float) -> void:
 
 	# net
 	if ball.hits_net():
-		_play_net_sound()
 		_end_point(-_last_hitter, "Filet !")
 		return
 
 	# bounced
 	var bounced: Globals.TableSide = ball.bounce()
 	if bounced != Globals.TableSide.NONE:
-		_play_bounce_sound()
 		if bounced == _last_hitter:
 			if not _has_served_bounced:
 				_has_served_bounced = true
@@ -226,6 +220,7 @@ func _play_state(delta: float) -> void:
 			_end_point(-_last_hitter, "Dehors !")
 
 
+# TODO: move to a mouse / AI controller
 func _choose_shot(table_side: int) -> Globals.Shot:
 	if table_side == Globals.TableSide.A:
 		if _is_smash_requested():
@@ -253,7 +248,7 @@ func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 
 	_state = State.POINT
 	_timer = 2.0
-	_play_score_sound()
+	score_audio_stream_player_3d.play()
 
 	var result_text: String = (
 		"Point pour toi !" if winner == Globals.TableSide.A else "Point pour l'IA"
@@ -297,6 +292,7 @@ func _update_server() -> void:
 		_server = -_server as Globals.TableSide
 
 
+# TODO: move to a mouse controller
 func _update_paddle_a(delta: float) -> void:
 	_paddle_a_target_position.x += _mouse_motion.x * Settings.mouse_sensitivity
 	_paddle_a_target_position.z += _mouse_motion.y * Settings.mouse_sensitivity
@@ -310,6 +306,7 @@ func _update_paddle_a(delta: float) -> void:
 	paddle_a.move(_paddle_a_target_position, delta)
 
 
+# TODO: move to a AI controller
 func _update_paddle_b(delta: float) -> void:
 	_paddle_b_target_position.x = 0.0
 	_paddle_b_target_position.z = paddle_b.depth_max * paddle_b.table_side
@@ -331,32 +328,6 @@ func _update_visuals(delta: float) -> void:
 	camera_3d.h_offset = randf_range(-_camera_shake, _camera_shake)
 	camera_3d.v_offset = randf_range(-_camera_shake, _camera_shake)
 	_camera_shake = move_toward(_camera_shake, 0.0, delta * 0.2)
-
-
-func _play_hit_sound(shot: Globals.Shot) -> void:
-	match shot:
-		Globals.Shot.NORMAL:
-			hit_player.pitch_scale = 1.0
-			hit_player.volume_db = 0.0
-		Globals.Shot.SMASH:
-			hit_player.pitch_scale = 0.8
-			hit_player.volume_db = 4.0
-		Globals.Shot.DROP:
-			hit_player.pitch_scale = 1.3
-			hit_player.volume_db = -4.0
-	hit_player.play()
-
-
-func _play_bounce_sound() -> void:
-	bounce_player.play()
-
-
-func _play_net_sound() -> void:
-	net_player.play()
-
-
-func _play_score_sound() -> void:
-	score_player.play()
 
 
 func _on_play_local() -> void:
@@ -440,14 +411,11 @@ func _try_hit_ball(paddle: Paddle) -> void:
 	ball.position = Vector3(ball.position.x, hit_height, paddle.position.z)
 	_aim_ball_at_target(paddle.table_side, target_x, target_depth, ball_speed, net_clearance_margin)
 
-	paddle.animate_paddle_swing(shot)
+	paddle.swing(shot)
 
 	# TODO: paddle emit shot signal ?
 	if shot == Globals.Shot.SMASH:
 		_camera_shake = camera_shake_intensity
-
-	# TODO: move in paddle ?
-	_play_hit_sound(shot)
 
 	if shot == Globals.Shot.SMASH:
 		_flash_message = "Smash !"
@@ -490,6 +458,7 @@ func _aim_ball_at_target(
 	)
 
 
+# TODO: move to a AI controller
 func _predict_ai_interception() -> Vector2:
 	var predicted_position: Vector3 = ball.position
 	var predicted_velocity: Vector3 = ball.velocity
