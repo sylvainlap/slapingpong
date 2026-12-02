@@ -409,7 +409,7 @@ func _try_hit_ball(paddle: Paddle) -> void:
 		_ai_positioning_error = randf_range(-0.12, 0.12)
 
 	ball.position = Vector3(ball.position.x, hit_height, paddle.position.z)
-	_aim_ball_at_target(paddle.table_side, target_x, target_depth, ball_speed, net_clearance_margin)
+	ball.aim(paddle.table_side, target_x, target_depth, ball_speed, net_clearance_margin)
 
 	paddle.swing(shot)
 
@@ -421,41 +421,6 @@ func _try_hit_ball(paddle: Paddle) -> void:
 		_flash_message = "Smash !"
 	elif shot == Globals.Shot.DROP:
 		_flash_message = "Amorti..."
-
-
-## Calcule la vitesse de la balle pour qu'elle rebondisse en
-## (target_x, profondeur voulue de l'autre côté) en passant au-dessus du filet.
-## Si le filet n'est pas franchi, la cible est reculée par pas de 10 cm.
-func _aim_ball_at_target(
-	hitter_side: int,
-	target_x: float,
-	target_depth_from_net: float,
-	ball_speed: float,
-	net_clearance_margin: float
-) -> void:
-	var start_z := ball.position.z
-	var start_height := ball.position.y
-	var current_depth := target_depth_from_net
-	var vertical_speed := 0.0
-	var flight_time := 1.0
-	for attempt in 8:
-		flight_time = absf(-hitter_side * current_depth - start_z) / ball_speed
-		vertical_speed = (
-			(ball.RADIUS - start_height - 0.5 * ball.gravity * flight_time * flight_time)
-			/ flight_time
-		)
-		var flight_time_to_net := absf(start_z) / ball_speed
-		var height_at_net := (
-			start_height
-			+ vertical_speed * flight_time_to_net
-			+ 0.5 * ball.gravity * flight_time_to_net * flight_time_to_net
-		)
-		if height_at_net > Table.NET_HEIGHT + net_clearance_margin:
-			break
-		current_depth = minf(current_depth + 0.1, maxf(current_depth, Table.HALF_LENGTH - 0.1))
-	ball.velocity = Vector3(
-		(target_x - ball.position.x) / flight_time, vertical_speed, -hitter_side * ball_speed
-	)
 
 
 # TODO: move to a AI controller

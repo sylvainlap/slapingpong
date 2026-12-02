@@ -66,3 +66,42 @@ func hits_net() -> bool:
 			return true
 
 	return false
+
+
+func aim(
+	table_side: Globals.TableSide,
+	target_x: float,
+	target_depth: float,
+	speed_z: float,
+	net_margin: float
+) -> void:
+	var depth: float = target_depth
+	var vertical_speed: float = 0.0
+	var flight_time: float = 1.0
+
+	for _attempt in 8:
+		flight_time = (absf(position.z) + depth) / speed_z
+
+		# chute libre : y(t) = y + v.t + 1/2.g.t²
+		# on veut y(t) = RADIUS donc RADIUS = y + v.t + 1/2.g.t²
+		# du coup v.t = RADIUS - y - 1/2.g.t²
+		vertical_speed = (RADIUS - position.y - 0.5 * gravity * pow(flight_time, 2)) / flight_time
+
+		var flight_time_to_net: float = absf(position.z) / speed_z
+		# on réutilise y(t) = y + v.t + 1/2.g.t²
+		var height_at_net: float = (
+			position.y
+			+ vertical_speed * flight_time_to_net
+			+ 0.5 * gravity * pow(flight_time_to_net, 2)
+		)
+		if height_at_net > Table.NET_HEIGHT + net_margin:
+			# la balle passe le filet, on est content, on arrête là
+			break
+		if depth + 0.1 > Table.HALF_LENGTH:
+			# reculer encore ferait sortir la balle, on arrête là
+			break
+
+		# la balle ne passe pas le filet, on recule la profondeur
+		depth += 0.1
+
+	velocity = Vector3((target_x - position.x) / flight_time, vertical_speed, -table_side * speed_z)
