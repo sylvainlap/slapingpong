@@ -6,14 +6,13 @@ enum State { SERVE, PLAY, POINT, GAMEOVER }
 const FAULT_PROBABILITIES := {
 	# OUT, NET
 	Globals.Shot.NORMAL: [0.05, 0.05],
-	Globals.Shot.SMASH: [0.3, 0.1],
-	Globals.Shot.DROP: [0.1, 0.3],
+	Globals.Shot.SMASH: [0.2, 0.05],
+	Globals.Shot.DROP: [0.05, 0.1],
 }
 
 @export var points_to_win: int = 11
 @export var serve_ball_height: float = 0.25
 @export var serve_flight_time: float = 0.95
-@export var ai_serve_timer: float = 1.2
 @export var camera_shake_intensity: float = 0.03
 
 var _state: State = State.SERVE
@@ -43,10 +42,6 @@ var _player_b_score: int = 0:
 		_player_b_score = value
 		hud.set_ai_score(_player_b_score)
 var _camera_shake: float = 0.0
-var _mouse_motion: Vector2 = Vector2.ZERO
-var _paddle_a_target_position: Vector3 = Vector3.ZERO
-var _paddle_b_target_position: Vector3 = Vector3.ZERO
-var _ai_positioning_error: float = 0.0
 
 @onready var camera_3d: Camera3D = $Camera3D
 @onready var paddle_a: Paddle = $PaddleA
@@ -55,6 +50,9 @@ var _ai_positioning_error: float = 0.0
 @onready var score_audio_stream_player_3d: AudioStreamPlayer3D = $ScoreAudioStreamPlayer3D
 @onready var hud: Hud = $Hud
 @onready var menu: Menu = $Menu
+# TODO: ca marche la si je veux faire jouer 2 IA l'un contre l'autre ?
+@onready var mouse_controller: MouseController = $Controllers/MouseController
+@onready var ai_controller: AIController = $Controllers/AIController
 
 
 func _ready() -> void:
@@ -63,11 +61,6 @@ func _ready() -> void:
 	Settings.difficulty_updated.connect(_on_difficulty_updated)
 	_on_player_name_updated(Settings.player_name)
 	_on_difficulty_updated(Settings.difficulty)
-
-
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_mouse_motion += event.screen_relative
 
 
 func _physics_process(delta: float) -> void:
@@ -88,19 +81,20 @@ func _physics_process(delta: float) -> void:
 
 
 func _set_difficulty(difficulty: Settings.Difficulty) -> void:
+	# TODO: changer les probas de faute pour l'IA ?
 	match difficulty:
 		Settings.Difficulty.EASY:
 			paddle_a.hitbox_width = 0.6
-			ai_serve_timer = 1.8
-			paddle_b.speed = 1.0
+			ai_controller.max_positioning_error = 0.3
+			ai_controller.paddle.speed = 1.0
 		Settings.Difficulty.NORMAL:
 			paddle_a.hitbox_width = 0.4
-			ai_serve_timer = 1.2
-			paddle_b.speed = 2.0
+			ai_controller.max_positioning_error = 0.15
+			ai_controller.paddle.speed = 2.0
 		Settings.Difficulty.DIFFICULT:
 			paddle_a.hitbox_width = 0.2
-			ai_serve_timer = 0.8
-			paddle_b.speed = 4.0
+			ai_controller.max_positioning_error = 0.05
+			ai_controller.paddle.speed = 4.0
 
 
 func _start_new_game() -> void:
@@ -125,24 +119,21 @@ func _reset_serve() -> void:
 		_status_message = "Clic pour servir\nSouris pour bouger\nSmash : clic gauche\nAmorti : clic droit"
 	else:
 		_status_message = "L'autre sert..."
-		_timer = ai_serve_timer
 
 
 func _serve_state(delta: float) -> void:
 	if _server == Globals.TableSide.A:
 		ball.position = paddle_a.position + Vector3(0.0, serve_ball_height, 0.0)
-		if _is_click_just_pressed():
+		if mouse_controller.is_serve_requested(delta):
 			_launch_serve(paddle_a)
 	elif _server == Globals.TableSide.B:
 		ball.position = paddle_b.position + Vector3(0.0, serve_ball_height, 0.0)
-		_timer -= delta
-		if _timer <= 0.0:
+		if ai_controller.is_serve_requested(delta):
 			_launch_serve(paddle_b)
 
 
 func _launch_serve(paddle: Paddle) -> void:
 	_status_message = ""
-
 	ball.reset_speed()
 
 	var target_x: float = randf_range(-0.5, 0.5)
@@ -155,21 +146,6 @@ func _launch_serve(paddle: Paddle) -> void:
 
 	_last_hitter = paddle.table_side
 	_state = State.PLAY
-
-
-# TODO: move to a mouse controller
-func _is_click_just_pressed() -> bool:
-	return Input.is_action_just_pressed("smash")
-
-
-# TODO: move to a mouse controller
-func _is_smash_requested() -> bool:
-	return Input.is_action_pressed("smash")
-
-
-# TODO: move to a mouse controller
-func _is_drop_requested() -> bool:
-	return Input.is_action_pressed("drop")
 
 
 func _play_state(delta: float) -> void:
@@ -197,7 +173,7 @@ func _play_state(delta: float) -> void:
 	# out
 	if ball.is_out():
 		if _has_bounced:
-			_end_point(_last_hitter, "Dehors !")
+			_end_point(_last_hitter, "Raté !")
 		else:
 			_end_point(-_last_hitter, "Dehors !")
 		return
@@ -217,19 +193,11 @@ func _play_state(delta: float) -> void:
 		_try_hit_ball(paddle_b)
 
 
-# TODO: move to a mouse / AI controller
 func _choose_shot(table_side: int) -> Globals.Shot:
 	if table_side == Globals.TableSide.A:
-		if _is_smash_requested():
-			return Globals.Shot.SMASH
-		if _is_drop_requested():
-			return Globals.Shot.DROP
-	elif table_side == Globals.TableSide.B:
-		var dice: float = randf()
-		if ball.position.y > 0.25 and dice < 0.15:
-			return Globals.Shot.SMASH
-		if _hit_count >= 1 and dice > 0.85:
-			return Globals.Shot.DROP
+		return mouse_controller.choose_shot()
+	if table_side == Globals.TableSide.B:
+		return ai_controller.choose_shot()
 
 	return Globals.Shot.NORMAL
 
@@ -273,7 +241,7 @@ func _point_state(delta: float) -> void:
 
 
 func _game_over_state(_delta: float) -> void:
-	if _is_click_just_pressed():
+	if Input.is_action_just_pressed("smash"):
 		_start_new_game()
 
 
@@ -284,33 +252,18 @@ func _update_server() -> void:
 		_server = -_server as Globals.TableSide
 
 
-# TODO: move to a mouse controller
 func _update_paddle_a(delta: float) -> void:
-	_paddle_a_target_position.x += _mouse_motion.x * Settings.mouse_sensitivity
-	_paddle_a_target_position.z += _mouse_motion.y * Settings.mouse_sensitivity
-	_mouse_motion = Vector2.ZERO
-
-	if _state == State.SERVE and _server == Globals.TableSide.A:
-		_paddle_a_target_position.z = paddle_a.depth_max * paddle_a.table_side
-
-	_paddle_a_target_position = paddle_a.clamp_to_zone(_paddle_a_target_position)
-
-	paddle_a.move(_paddle_a_target_position, delta)
+	var is_serving: bool = _state == State.SERVE and _server == paddle_a.table_side
+	var target_position: Vector3 = mouse_controller.get_target_position(
+		is_serving, ball, _has_bounced
+	)
+	paddle_a.move(target_position, delta)
 
 
-# TODO: move to a AI controller
 func _update_paddle_b(delta: float) -> void:
-	_paddle_b_target_position.x = 0.0
-	_paddle_b_target_position.z = paddle_b.depth_max * paddle_b.table_side
-
-	if _state == State.PLAY and ball.velocity.z < 0.0 and _last_hitter == Globals.TableSide.A:
-		var interception: Vector2 = _predict_ai_interception()
-		_paddle_b_target_position.x = interception.x + _ai_positioning_error
-		_paddle_b_target_position.z = interception.y
-	elif _state == State.SERVE and _server == Globals.TableSide.B:
-		_paddle_b_target_position.x = ball.position.x
-
-	paddle_b.move(_paddle_b_target_position, delta)
+	var is_serving: bool = _state == State.SERVE and _server == paddle_b.table_side
+	var target_position: Vector3 = ai_controller.get_target_position(is_serving, ball, _has_bounced)
+	paddle_b.move(target_position, delta)
 
 
 func _update_visuals(delta: float) -> void:
@@ -320,32 +273,6 @@ func _update_visuals(delta: float) -> void:
 	camera_3d.h_offset = randf_range(-_camera_shake, _camera_shake)
 	camera_3d.v_offset = randf_range(-_camera_shake, _camera_shake)
 	_camera_shake = move_toward(_camera_shake, 0.0, delta * 0.2)
-
-
-func _on_play_local() -> void:
-	_start_new_game()
-
-
-func _on_player_name_updated(player_name: String) -> void:
-	hud.set_player_name(player_name)
-
-
-func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
-	_set_difficulty(difficulty)
-
-
-func _choose_outcome(shot: Globals.Shot) -> Globals.Outcome:
-	var outcome: Globals.Outcome = Globals.Outcome.IN
-	var dice: float = randf()
-	var out_probability: float = FAULT_PROBABILITIES[shot][0]
-	var net_probability: float = FAULT_PROBABILITIES[shot][1]
-
-	if dice < out_probability:
-		outcome = Globals.Outcome.OUT
-	elif dice < out_probability + net_probability:
-		outcome = Globals.Outcome.NET
-
-	return outcome
 
 
 func _try_hit_ball(paddle: Paddle) -> void:
@@ -391,6 +318,7 @@ func _try_hit_ball(paddle: Paddle) -> void:
 		match outcome:
 			Globals.Outcome.IN:
 				ball.aim_over_net(target)
+			# TODO: OUT_LEFT, OUT_RIGHT, OUT_DEPTH ?
 			Globals.Outcome.OUT:
 				target.z = (Table.HALF_LENGTH + 0.4) * Globals.opponent(paddle.table_side)
 				ball.aim_over_net(target)
@@ -398,47 +326,28 @@ func _try_hit_ball(paddle: Paddle) -> void:
 				ball.aim_into_net(target)
 
 
-# TODO: move to a AI controller
-func _predict_ai_interception() -> Vector2:
-	#if paddle.table_side == Globals.TableSide.A:
-	#	_ai_positioning_error = randf_range(-0.12, 0.12)
-	var predicted_position: Vector3 = ball.position
-	var predicted_velocity: Vector3 = ball.velocity
-	var has_bounced: bool = _has_bounced
-	var step: float = 1.0 / 60.0
-	var best_interception: Vector2 = Vector2(predicted_position.x, -paddle_b.depth_max)
+func _choose_outcome(shot: Globals.Shot) -> Globals.Outcome:
+	var outcome: Globals.Outcome = Globals.Outcome.IN
+	var dice: float = randf()
+	var out_probability: float = FAULT_PROBABILITIES[shot][0]
+	var net_probability: float = FAULT_PROBABILITIES[shot][1]
 
-	for i in 180:
-		predicted_velocity.y += ball.gravity * step
-		predicted_position += predicted_velocity * step
+	if dice < out_probability:
+		outcome = Globals.Outcome.OUT
+	elif dice < out_probability + net_probability:
+		outcome = Globals.Outcome.NET
 
-		if ball.is_landing_on_table(predicted_position, predicted_velocity):
-			predicted_position.y = ball.RADIUS
-			predicted_velocity.y = -predicted_velocity.y * ball.bounce_restitution
-			predicted_velocity.x *= ball.bounce_damping
-			predicted_velocity.z *= ball.bounce_damping
-			if predicted_position.z < 0.0:
-				if has_bounced:
-					break  # second rebond : trop tard
-				has_bounced = true
-				#if _is_drop:
-				#	predicted_velocity.z *= 0.45
-				#	predicted_velocity.y *= 0.85
+	print("outcome: " + str(outcome))
+	return outcome
 
-		var is_reachable: bool = (
-			has_bounced
-			and predicted_position.y >= 0.0
-			and predicted_position.y <= 0.5
-			and predicted_position.z < -0.25
-		)
-		if is_reachable:
-			best_interception = Vector2(
-				predicted_position.x,
-				clampf(predicted_position.z, -paddle_b.depth_max, -paddle_b.depth_min)
-			)
-			if predicted_position.z <= -1.3:
-				return best_interception
 
-		if predicted_position.z < -2.4 or predicted_position.y < -0.5:
-			break
-	return best_interception
+func _on_play_local() -> void:
+	_start_new_game()
+
+
+func _on_player_name_updated(player_name: String) -> void:
+	hud.set_player_name(player_name)
+
+
+func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
+	_set_difficulty(difficulty)

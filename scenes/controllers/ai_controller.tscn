@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dq2ou6tylg4qq"]
+
+[ext_resource type="Script" uid="uid://d365s7h1ooohp" path="res://scenes/controllers/ai_controller.gd" id="1_agumj"]
+
+[node name="AIController" type="Node" unique_id=794636487]
+script = ExtResource("1_agumj")

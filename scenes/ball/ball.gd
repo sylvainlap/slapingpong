@@ -6,9 +6,9 @@ const RADIUS: float = 0.03
 @export var gravity: float = -7.0
 @export var bounce_restitution: float = 0.85
 @export var bounce_damping: float = 0.98
-@export var out_of_play_x: float = 3.0
-@export var out_of_play_y: float = -0.7
-@export var out_of_play_z: float = 2.6
+@export var out_of_play_x: float = 2.0
+@export var out_of_play_y: float = -0.1
+@export var out_of_play_z: float = 1.8
 @export var base_speed: float = 3.0
 @export var min_speed: float = 1.5
 @export var max_speed: float = 8.0
@@ -90,20 +90,8 @@ func apply_speed_multiplier(shot: Globals.Shot) -> void:
 		speed *= drop_speed_multiplier
 
 	speed = clampf(speed, min_speed, max_speed)
-
-
-func _launch_towards(target: Vector3) -> void:
-	var flight_time: float = absf(target.z - position.z) / speed
-
-	# chute libre : y(t) = y0 + v.t + 1/2.g.t²
-	# on veut y(t) = target.y donc v = (target.y - y0 - 1/2.g.t²) / t
-	var vertical_speed: float = (
-		(target.y - position.y - 0.5 * gravity * pow(flight_time, 2)) / flight_time
-	)
-
-	velocity = Vector3(
-		(target.x - position.x) / flight_time, vertical_speed, signf(target.z - position.z) * speed
-	)
+	print("shot: " + str(shot))
+	print("speed: " + str(speed))
 
 
 func aim_over_net(target: Vector3) -> void:
@@ -137,9 +125,24 @@ func aim_into_net(target: Vector3) -> void:
 
 
 func explode() -> void:
+	velocity = Vector3.ZERO
 	ball_mesh.hide()
 	explosion_particles_3d.restart()
 
 
 func respawn() -> void:
 	ball_mesh.show()
+
+
+func _launch_towards(target: Vector3) -> void:
+	var flight_time: float = absf(target.z - position.z) / speed
+
+	# chute libre : y(t) = y0 + v.t + 1/2.g.t²
+	# on veut y(t) = target.y donc v = (target.y - y0 - 1/2.g.t²) / t
+	var vertical_speed: float = (
+		(target.y - position.y - 0.5 * gravity * pow(flight_time, 2)) / flight_time
+	)
+
+	velocity = Vector3(
+		(target.x - position.x) / flight_time, vertical_speed, signf(target.z - position.z) * speed
+	)

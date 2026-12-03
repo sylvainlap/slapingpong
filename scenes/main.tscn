@@ -8,7 +8,9 @@
 [ext_resource type="PackedScene" uid="uid://beel7jnwp400f" path="res://scenes/paddle/paddle.tscn" id="6_o6xl0"]
 [ext_resource type="PackedScene" uid="uid://22h5ou8x768n" path="res://scenes/ball/ball.tscn" id="6_tefeu"]
 [ext_resource type="AudioStream" uid="uid://cwwog3ai7kben" path="res://assets/sounds/score.wav" id="10_choun"]
+[ext_resource type="PackedScene" uid="uid://b6nhixc5koxco" path="res://scenes/controllers/mouse_controller.tscn" id="11_ya4ey"]
 [ext_resource type="PackedScene" uid="uid://caod244jyjkpt" path="res://scenes/uis/hud.tscn" id="12_eb6dy"]
+[ext_resource type="PackedScene" uid="uid://dq2ou6tylg4qq" path="res://scenes/controllers/ai_controller.tscn" id="12_trceg"]
 [ext_resource type="PackedScene" uid="uid://cbft8m4tjhore" path="res://scenes/uis/menu.tscn" id="13_trceg"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_jyhfs"]
@@ -113,3 +115,11 @@ stream = ExtResource("10_choun")
 [node name="Hud" parent="." unique_id=1993853115 instance=ExtResource("12_eb6dy")]
 
 [node name="Menu" parent="." unique_id=1704779872 instance=ExtResource("13_trceg")]
+
+[node name="Controllers" type="Node" parent="." unique_id=1497611018]
+
+[node name="MouseController" parent="Controllers" unique_id=930402749 node_paths=PackedStringArray("paddle") instance=ExtResource("11_ya4ey")]
+paddle = NodePath("../../PaddleA")
+
+[node name="AIController" parent="Controllers" unique_id=794636487 node_paths=PackedStringArray("paddle") instance=ExtResource("12_trceg")]
+paddle = NodePath("../../PaddleB")
