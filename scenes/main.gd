@@ -3,19 +3,17 @@ extends Node3D
 
 enum State { SERVE, PLAY, POINT, GAMEOVER }
 
+const FAULT_PROBABILITIES := {
+	# OUT, NET
+	Globals.Shot.NORMAL: [0.05, 0.05],
+	Globals.Shot.SMASH: [0.3, 0.1],
+	Globals.Shot.DROP: [0.1, 0.3],
+}
+
 @export var points_to_win: int = 11
 @export var serve_ball_height: float = 0.25
-@export var serve_speed: float = 2.9
 @export var serve_flight_time: float = 0.95
-@export var shot_speed: float = 3.4
-@export var smash_speed: float = 6.2
-@export var drop_speed: float = 2.3
-@export var smash_low_ball_miss_probability: float = 0.4
-@export var smash_miss_probability: float = 0.06
-@export var drop_back_penalty: float = 0.2
-@export var drop_streak_penalty: float = 0.12
 @export var ai_serve_timer: float = 1.2
-@export var ai_miss_probability: float = 0.12
 @export var camera_shake_intensity: float = 0.03
 
 var _state: State = State.SERVE
@@ -36,8 +34,6 @@ var _last_hitter: Globals.TableSide = Globals.TableSide.NONE
 var _has_served_bounced: bool = false
 var _has_bounced: bool = false
 var _hit_count: int = 0
-var _is_drop: bool = false
-var _consecutive_player_drops: int = 0
 var _player_a_score: int = 0:
 	set(value):
 		_player_a_score = value
@@ -94,16 +90,16 @@ func _physics_process(delta: float) -> void:
 func _set_difficulty(difficulty: Settings.Difficulty) -> void:
 	match difficulty:
 		Settings.Difficulty.EASY:
+			paddle_a.hitbox_width = 0.6
 			ai_serve_timer = 1.8
-			ai_miss_probability = 0.22
 			paddle_b.speed = 1.0
 		Settings.Difficulty.NORMAL:
+			paddle_a.hitbox_width = 0.4
 			ai_serve_timer = 1.2
-			ai_miss_probability = 0.12
 			paddle_b.speed = 2.0
 		Settings.Difficulty.DIFFICULT:
+			paddle_a.hitbox_width = 0.2
 			ai_serve_timer = 0.8
-			ai_miss_probability = 0.05
 			paddle_b.speed = 4.0
 
 
@@ -122,8 +118,6 @@ func _reset_serve() -> void:
 	_has_served_bounced = false
 	_has_bounced = false
 	_hit_count = 0
-	_is_drop = false
-	_consecutive_player_drops = 0
 	ball.velocity = Vector3.ZERO
 
 	if _server == Globals.local_side:
@@ -147,14 +141,19 @@ func _serve_state(delta: float) -> void:
 
 func _launch_serve(paddle: Paddle) -> void:
 	_status_message = ""
+
+	ball.reset_speed()
+
 	var target_x: float = randf_range(-0.5, 0.5)
 	var target_direction: float = Globals.opponent(paddle.table_side)
 	ball.velocity = Vector3(
-		(target_x - paddle.position.x) / serve_flight_time, 0.0, target_direction * serve_speed
+		(target_x - paddle.position.x) / serve_flight_time, 0.0, target_direction * ball.speed
 	)
+
+	paddle.swing(Globals.Shot.NORMAL)
+
 	_last_hitter = paddle.table_side
 	_state = State.PLAY
-	paddle.swing(Globals.Shot.NORMAL)
 
 
 # TODO: move to a mouse controller
@@ -192,11 +191,15 @@ func _play_state(delta: float) -> void:
 			_end_point(_last_hitter, "Faute !")
 		else:
 			_has_bounced = true
-			# TODO: pas ouf de mettre ce code ici
-			if _is_drop:
-				ball.velocity.z *= 0.45
-				ball.velocity.y *= 0.85
-				_is_drop = false
+		return
+
+	# out
+	if ball.is_out():
+		if _has_bounced:
+			_end_point(_last_hitter, "Dehors !")
+		else:
+			_end_point(-_last_hitter, "Dehors !")
+		return
 
 	# shot
 	if (
@@ -211,13 +214,6 @@ func _play_state(delta: float) -> void:
 		and ball.position.z <= paddle_b.position.z
 	):
 		_try_hit_ball(paddle_b)
-
-	# out
-	if ball.is_out():
-		if _has_bounced:
-			_end_point(_last_hitter, "Dehors !")
-		else:
-			_end_point(-_last_hitter, "Dehors !")
 
 
 # TODO: move to a mouse / AI controller
@@ -266,6 +262,7 @@ func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 		)
 
 
+# TODO: make the ball explode ?
 func _let_ball_fall(delta: float) -> void:
 	ball.move(delta)
 	ball.bounce()
@@ -342,89 +339,74 @@ func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
 	_set_difficulty(difficulty)
 
 
-# TODO: move to paddle.gd ?
+func _choose_outcome(shot: Globals.Shot) -> Globals.Outcome:
+	var outcome: Globals.Outcome = Globals.Outcome.IN
+	var dice: float = randf()
+	var out_probability: float = FAULT_PROBABILITIES[shot][0]
+	var net_probability: float = FAULT_PROBABILITIES[shot][1]
+
+	if dice < out_probability:
+		outcome = Globals.Outcome.OUT
+	elif dice < out_probability + net_probability:
+		outcome = Globals.Outcome.NET
+
+	return outcome
+
+
 func _try_hit_ball(paddle: Paddle) -> void:
-	if not _has_bounced or _last_hitter == paddle.table_side:
-		return
+	if _has_bounced and paddle.is_in_reach(ball.position):
+		var shot: Globals.Shot = _choose_shot(paddle.table_side)
 
-	if not paddle.is_in_reach(ball.position):
-		return
+		var hit_offset_ratio: float = (
+			(ball.position.x - paddle.position.x) / (paddle.hitbox_width / 2.0)
+		)
+		var target: Vector3 = Vector3.ZERO
 
-	var shot: Globals.Shot = _choose_shot(paddle.table_side)
-	_hit_count += 1
-	_last_hitter = paddle.table_side
-	_has_bounced = false
-	_is_drop = shot == Globals.Shot.DROP
-	if paddle.table_side == Globals.TableSide.A and shot != Globals.Shot.DROP:
-		_consecutive_player_drops = 0
+		var outcome: Globals.Outcome = _choose_outcome(shot)
 
-	var hit_offset_ratio: float = (ball.position.x - paddle.position.x) / paddle.HIT_HALF_WIDTH
-	var hit_height: float = maxf(ball.position.y, 0.08)
-	var ball_speed: float = 0.0
-	var target_x: float = 0.0
-	var target_depth: float = 0.0
-	var net_clearance_margin: float = 0.1
+		ball.apply_speed_multiplier(shot)
 
-	match shot:
-		Globals.Shot.DROP:
-			ball_speed = drop_speed
-			target_depth = randf_range(0.22, 0.42)
-			if paddle.table_side == Globals.TableSide.A:
-				# depuis le fond ou en série, l'amorti est plus long (donc plus facile à rattraper)
-				target_depth += (
-					(paddle.position.z - paddle.depth_min) * drop_back_penalty
-					+ _consecutive_player_drops * drop_streak_penalty
+		match shot:
+			Globals.Shot.NORMAL:
+				var target_x: float = clampf(
+					paddle.position.x + hit_offset_ratio * 0.5 + paddle.velocity.x * 0.15, -0.6, 0.6
 				)
-				_consecutive_player_drops += 1
-			target_x = clampf(ball.position.x + hit_offset_ratio * 0.3, -0.55, 0.55)
-		Globals.Shot.SMASH:
-			ball_speed = smash_speed + minf(_hit_count * 0.08, 0.8)
-			target_depth = randf_range(0.9, 1.22)
-			target_x = clampf(
-				ball.position.x + hit_offset_ratio * 0.7 + paddle.velocity.x * 0.25, -0.7, 0.7
-			)
-			net_clearance_margin = 0.04
-			# risque : un smash sur une balle basse finit souvent dans le filet ou trop long
-			var is_smash_missed: bool = (
-				(hit_height < 0.18 and randf() < smash_low_ball_miss_probability)
-				or randf() < smash_miss_probability
-			)
-			if is_smash_missed:
-				target_depth = Table.HALF_LENGTH + 0.4
-		_:
-			ball_speed = shot_speed + minf(_hit_count * 0.12, 2.2)
-			target_depth = randf_range(0.45, 1.15)
-			if paddle.table_side == Globals.TableSide.A:
-				target_x = clampf(
-					paddle.position.x + hit_offset_ratio * 0.5 + paddle.velocity.x * 0.15,
-					-0.65,
-					0.65
+				var target_z: float = randf_range(0.4, 0.9) * Globals.opponent(paddle.table_side)
+				target = Vector3(target_x, 0.0, target_z)
+			Globals.Shot.DROP:
+				var target_x: float = clampf(paddle.position.x + hit_offset_ratio * 0.3, -0.5, 0.5)
+				var target_z: float = randf_range(0.2, 0.4) * Globals.opponent(paddle.table_side)
+				target = Vector3(target_x, 0.0, target_z)
+				_flash_message = "Amorti..."
+			Globals.Shot.SMASH:
+				var target_x: float = clampf(
+					paddle.position.x + hit_offset_ratio * 0.7 + paddle.velocity.x * 0.25, -0.7, 0.7
 				)
-			else:
-				target_x = randf_range(-0.6, 0.6)
-				if randf() < ai_miss_probability:
-					target_x = signf(target_x) * randf_range(0.85, 1.1)  # coup raté : dehors
+				var target_z: float = randf_range(0.9, 1.2) * Globals.opponent(paddle.table_side)
+				target = Vector3(target_x, 0.0, target_z)
+				_flash_message = "Smash !"
+				_camera_shake = camera_shake_intensity
 
-	if paddle.table_side == Globals.TableSide.A:
-		_ai_positioning_error = randf_range(-0.12, 0.12)
+		_hit_count += 1
+		_last_hitter = paddle.table_side
+		_has_bounced = false
 
-	ball.position = Vector3(ball.position.x, hit_height, paddle.position.z)
-	ball.aim(paddle.table_side, target_x, target_depth, ball_speed, net_clearance_margin)
+		paddle.swing(shot)
 
-	paddle.swing(shot)
-
-	# TODO: paddle emit shot signal ?
-	if shot == Globals.Shot.SMASH:
-		_camera_shake = camera_shake_intensity
-
-	if shot == Globals.Shot.SMASH:
-		_flash_message = "Smash !"
-	elif shot == Globals.Shot.DROP:
-		_flash_message = "Amorti..."
+		match outcome:
+			Globals.Outcome.IN:
+				ball.aim_over_net(target)
+			Globals.Outcome.OUT:
+				target.z = (Table.HALF_LENGTH + 0.4) * Globals.opponent(paddle.table_side)
+				ball.aim_over_net(target)
+			Globals.Outcome.NET:
+				ball.aim_into_net(target)
 
 
 # TODO: move to a AI controller
 func _predict_ai_interception() -> Vector2:
+	#if paddle.table_side == Globals.TableSide.A:
+	#	_ai_positioning_error = randf_range(-0.12, 0.12)
 	var predicted_position: Vector3 = ball.position
 	var predicted_velocity: Vector3 = ball.velocity
 	var has_bounced: bool = _has_bounced
@@ -444,9 +426,9 @@ func _predict_ai_interception() -> Vector2:
 				if has_bounced:
 					break  # second rebond : trop tard
 				has_bounced = true
-				if _is_drop:
-					predicted_velocity.z *= 0.45
-					predicted_velocity.y *= 0.85
+				#if _is_drop:
+				#	predicted_velocity.z *= 0.45
+				#	predicted_velocity.y *= 0.85
 
 		var is_reachable: bool = (
 			has_bounced

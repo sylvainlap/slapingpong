@@ -9,9 +9,16 @@ const RADIUS: float = 0.03
 @export var out_of_play_x: float = 3.0
 @export var out_of_play_y: float = -0.7
 @export var out_of_play_z: float = 2.6
+@export var base_speed: float = 3.0
+@export var min_speed: float = 1.5
+@export var max_speed: float = 8.0
+@export var normal_speed_multiplier: float = 1.1
+@export var smash_speed_multiplier: float = 2.4
+@export var drop_speed_multiplier: float = 0.65
 
 var previous_position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
+var speed: float = 0.0
 
 @onready var bounce_audio_stream_player_3d: AudioStreamPlayer3D = $BounceAudioStreamPlayer3D
 @onready var net_audio_stream_player_3d: AudioStreamPlayer3D = $NetAudioStreamPlayer3D
@@ -61,47 +68,67 @@ func hits_net() -> bool:
 	if previous_position.z * position.z < 0.0:
 		var crossing_fraction: float = previous_position.z / (previous_position.z - position.z)
 		var at_net: Vector3 = previous_position.lerp(position, crossing_fraction)
-		if at_net.y < Table.NET_HEIGHT + RADIUS / 2.0 and absf(at_net.x) < Table.HALF_NET_WIDTH:
+		if at_net.y < Table.NET_HEIGHT + RADIUS * 0.5 and absf(at_net.x) < Table.HALF_NET_WIDTH:
 			net_audio_stream_player_3d.play()
 			return true
 
 	return false
 
 
-func aim(
-	table_side: Globals.TableSide,
-	target_x: float,
-	target_depth: float,
-	speed_z: float,
-	net_margin: float
-) -> void:
-	var depth: float = target_depth
-	var vertical_speed: float = 0.0
-	var flight_time: float = 1.0
+func reset_speed() -> void:
+	speed = base_speed
 
-	for _attempt in 8:
-		flight_time = (absf(position.z) + depth) / speed_z
 
-		# chute libre : y(t) = y + v.t + 1/2.g.t²
-		# on veut y(t) = RADIUS donc RADIUS = y + v.t + 1/2.g.t²
-		# du coup v.t = RADIUS - y - 1/2.g.t²
-		vertical_speed = (RADIUS - position.y - 0.5 * gravity * pow(flight_time, 2)) / flight_time
+func apply_speed_multiplier(shot: Globals.Shot) -> void:
+	if shot == Globals.Shot.NORMAL:
+		speed *= normal_speed_multiplier
+	if shot == Globals.Shot.SMASH:
+		speed *= smash_speed_multiplier
+	if shot == Globals.Shot.DROP:
+		speed *= drop_speed_multiplier
 
-		var flight_time_to_net: float = absf(position.z) / speed_z
-		# on réutilise y(t) = y + v.t + 1/2.g.t²
-		var height_at_net: float = (
-			position.y
-			+ vertical_speed * flight_time_to_net
-			+ 0.5 * gravity * pow(flight_time_to_net, 2)
-		)
-		if height_at_net > Table.NET_HEIGHT + net_margin:
-			# la balle passe le filet, on est content, on arrête là
-			break
-		if depth + 0.1 > Table.HALF_LENGTH:
-			# reculer encore ferait sortir la balle, on arrête là
-			break
+	speed = clampf(speed, min_speed, max_speed)
 
-		# la balle ne passe pas le filet, on recule la profondeur
-		depth += 0.1
 
-	velocity = Vector3((target_x - position.x) / flight_time, vertical_speed, -table_side * speed_z)
+func _launch_towards(target: Vector3) -> void:
+	var flight_time: float = absf(target.z - position.z) / speed
+
+	# chute libre : y(t) = y0 + v.t + 1/2.g.t²
+	# on veut y(t) = target.y donc v = (target.y - y0 - 1/2.g.t²) / t
+	var vertical_speed: float = (
+		(target.y - position.y - 0.5 * gravity * pow(flight_time, 2)) / flight_time
+	)
+
+	velocity = Vector3(
+		(target.x - position.x) / flight_time, vertical_speed, signf(target.z - position.z) * speed
+	)
+
+
+func aim_over_net(target: Vector3) -> void:
+	var to_net: float = absf(position.z)
+	var after_net: float = absf(target.z)
+
+	var y_at_net: float = lerpf(position.y, RADIUS, to_net / (to_net + after_net))
+	var y_with_margin: float = Table.NET_HEIGHT + RADIUS * 0.5 + 0.05
+
+	if y_at_net < y_with_margin:
+		# chute libre : y(t) = y0 + vy.t + 1/2.g.t²
+		# vy est imposée par le rebond : y(T) = RADIUS, avec T = (to_net + after_net) / speed
+		# en remplaçant vy, au filet (t = to_net / speed, T - t = after_net / speed) on trouve :
+		# y_filet = y_at_net + 1/2.|g|.t.(T - t) = y_at_net + 1/2.|g|.to_net.after_net / speed²
+		# on veut y_filet > y_with_margin
+		# donc 1/2.|g|.to_net.after_net / speed² > y_with_margin - y_at_net
+		# donc speed < sqrt(1/2.|g|.to_net.after_net / (y_with_margin - y_at_net))
+		# on ne baisse la vitesse que si elle est trop grande pour passer
+		speed = minf(speed, sqrt(-0.5 * gravity * to_net * after_net / (y_with_margin - y_at_net)))
+
+	_launch_towards(Vector3(target.x, RADIUS, target.z))
+
+
+func aim_into_net(target: Vector3) -> void:
+	var to_net: float = absf(position.z)
+	var after_net: float = absf(target.z)
+
+	var x_at_net: float = lerpf(position.x, target.x, to_net / (to_net + after_net))
+
+	_launch_towards(Vector3(x_at_net, Table.NET_HEIGHT * 0.5, 0.0))

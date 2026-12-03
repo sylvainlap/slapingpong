@@ -1,10 +1,6 @@
 class_name Paddle
 extends Node3D
 
-const HIT_HALF_WIDTH: float = 0.30 / 2
-const HIT_MIN_HEIGHT: float = -0.1
-const HIT_MAX_HEIGHT: float = 0.5
-
 @export var x_min: float = -1.0
 @export var x_max: float = 1.0
 @export var y: float = 0.2
@@ -12,6 +8,7 @@ const HIT_MAX_HEIGHT: float = 0.5
 @export var depth_max: float = 1.7
 @export var speed: float = 4.0
 @export var responsiveness: float = 30.0
+@export var hitbox_width: float = 0.3
 @export var tilt: float = 0.2
 @export var table_side: Globals.TableSide = Globals.TableSide.NONE
 
@@ -58,8 +55,4 @@ func clamp_to_zone(target_position: Vector3) -> Vector3:
 
 
 func is_in_reach(ball_position: Vector3) -> bool:
-	return (
-		absf(ball_position.x - position.x) <= HIT_HALF_WIDTH
-		and ball_position.y >= HIT_MIN_HEIGHT
-		and ball_position.y <= HIT_MAX_HEIGHT
-	)
+	return absf(ball_position.x - position.x) <= hitbox_width / 2.0
