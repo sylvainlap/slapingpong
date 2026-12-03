@@ -20,8 +20,10 @@ var previous_position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
 var speed: float = 0.0
 
+@onready var ball_mesh: MeshInstance3D = $BallMesh
 @onready var bounce_audio_stream_player_3d: AudioStreamPlayer3D = $BounceAudioStreamPlayer3D
 @onready var net_audio_stream_player_3d: AudioStreamPlayer3D = $NetAudioStreamPlayer3D
+@onready var explosion_particles_3d: GPUParticles3D = $ExplosionParticles3D
 
 
 func move(delta: float) -> void:
@@ -132,3 +134,12 @@ func aim_into_net(target: Vector3) -> void:
 	var x_at_net: float = lerpf(position.x, target.x, to_net / (to_net + after_net))
 
 	_launch_towards(Vector3(x_at_net, Table.NET_HEIGHT * 0.5, 0.0))
+
+
+func explode() -> void:
+	ball_mesh.hide()
+	explosion_particles_3d.restart()
+
+
+func respawn() -> void:
+	ball_mesh.show()

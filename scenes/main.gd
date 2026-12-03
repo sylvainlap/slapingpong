@@ -119,6 +119,7 @@ func _reset_serve() -> void:
 	_has_bounced = false
 	_hit_count = 0
 	ball.velocity = Vector3.ZERO
+	ball.respawn()
 
 	if _server == Globals.local_side:
 		_status_message = "Clic pour servir\nSouris pour bouger\nSmash : clic gauche\nAmorti : clic droit"
@@ -237,6 +238,8 @@ func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 	if _state != State.PLAY:
 		return
 
+	ball.explode()
+
 	if winner == Globals.TableSide.A:
 		_player_a_score += 1
 	elif winner == Globals.TableSide.B:
@@ -262,22 +265,14 @@ func _end_point(winner: Globals.TableSide, reason: String = "") -> void:
 		)
 
 
-# TODO: make the ball explode ?
-func _let_ball_fall(delta: float) -> void:
-	ball.move(delta)
-	ball.bounce()
-
-
 func _point_state(delta: float) -> void:
-	_let_ball_fall(delta)
 	_timer -= delta
 	if _timer <= 0.0:
 		_update_server()
 		_reset_serve()
 
 
-func _game_over_state(delta: float) -> void:
-	_let_ball_fall(delta)
+func _game_over_state(_delta: float) -> void:
 	if _is_click_just_pressed():
 		_start_new_game()
 

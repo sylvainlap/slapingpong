@@ -11,6 +11,25 @@ albedo_color = Color(0.9607843, 0.9490196, 0.92156863, 1)
 radius = 0.03
 height = 0.06
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_stoaj"]
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 1.0
+initial_velocity_max = 3.0
+scale_min = 0.59999996
+scale_max = 1.4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb6dy"]
+albedo_color = Color(0.9285132, 0.90526134, 0, 1)
+emission_enabled = true
+emission = Color(0.74159896, 0.6380289, 0.17018405, 1)
+emission_energy_multiplier = 40.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_choun"]
+material = SubResource("StandardMaterial3D_eb6dy")
+radius = 0.02
+height = 0.02
+
 [node name="Ball" type="Node3D" unique_id=110802111]
 script = ExtResource("1_oqv3d")
 
@@ -23,3 +42,12 @@ stream = ExtResource("2_stoaj")
 
 [node name="NetAudioStreamPlayer3D" type="AudioStreamPlayer3D" parent="." unique_id=1517500570]
 stream = ExtResource("3_xotqv")
+
+[node name="ExplosionParticles3D" type="GPUParticles3D" parent="." unique_id=677805483]
+emitting = false
+amount = 20
+lifetime = 0.7
+one_shot = true
+explosiveness = 1.0
+process_material = SubResource("ParticleProcessMaterial_stoaj")
+draw_pass_1 = SubResource("SphereMesh_choun")

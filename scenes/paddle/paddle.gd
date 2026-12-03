@@ -55,4 +55,4 @@ func clamp_to_zone(target_position: Vector3) -> Vector3:
 
 
 func is_in_reach(ball_position: Vector3) -> bool:
-	return absf(ball_position.x - position.x) <= hitbox_width / 2.0
+	return absf(ball_position.x - position.x) <= hitbox_width * 0.5
