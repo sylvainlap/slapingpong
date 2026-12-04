@@ -25,7 +25,6 @@ func _input(event: InputEvent) -> void:
 			_close_menu()
 		else:
 			_open_menu()
-		return
 
 
 func _open_menu() -> void:

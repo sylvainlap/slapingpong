@@ -73,7 +73,7 @@ func _predict_interception(ball: Ball) -> Vector3:
 	var step: float = 1.0 / Engine.physics_ticks_per_second
 	var interception: Vector3 = Vector3(ball.position.x, 0.0, paddle.depth_max * side)
 
-	for i in 180:
+	for _i in 180:
 		predicted_velocity.y += ball.gravity * step
 		predicted_position += predicted_velocity * step
 

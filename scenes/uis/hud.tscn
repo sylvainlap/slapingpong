@@ -55,20 +55,20 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_ioyky")
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="PlayerScoreContainer" type="VBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer" unique_id=1112856772]
+[node name="PlayerAScoreContainer" type="VBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer" unique_id=1112856772]
 custom_minimum_size = Vector2(128, 0)
 layout_mode = 2
 
-[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerScoreContainer" unique_id=1326807909]
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerAScoreContainer" unique_id=1326807909]
 layout_mode = 2
 alignment = 1
 
-[node name="PlayerNameLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerScoreContainer/HBoxContainer" unique_id=111672250]
+[node name="PlayerANameLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerAScoreContainer/HBoxContainer" unique_id=111672250]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Player"
 
-[node name="PlayerServerPanel" type="Panel" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerScoreContainer/HBoxContainer" unique_id=1150646536]
+[node name="PlayerAServerPanel" type="Panel" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerAScoreContainer/HBoxContainer" unique_id=1150646536]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
@@ -76,7 +76,7 @@ size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxFlat_jvosa")
 
-[node name="PlayerScoreLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerScoreContainer" unique_id=839083659]
+[node name="PlayerAScoreLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerAScoreContainer" unique_id=839083659]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 48
@@ -88,19 +88,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = ":"
 
-[node name="AIScoreContainer" type="VBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer" unique_id=686421352]
+[node name="PlayerBScoreContainer" type="VBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer" unique_id=686421352]
 custom_minimum_size = Vector2(128, 0)
 layout_mode = 2
 
-[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer/AIScoreContainer" unique_id=992197928]
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerBScoreContainer" unique_id=992197928]
 layout_mode = 2
 alignment = 1
 
-[node name="Label" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/AIScoreContainer/HBoxContainer" unique_id=1953545740]
+[node name="PlayerBNameLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerBScoreContainer/HBoxContainer" unique_id=1953545740]
+unique_name_in_owner = true
 layout_mode = 2
 text = "IA"
 
-[node name="AIServerPanel" type="Panel" parent="MarginContainer/ScoreContainer/HBoxContainer/AIScoreContainer/HBoxContainer" unique_id=1049523975]
+[node name="PlayerBServerPanel" type="Panel" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerBScoreContainer/HBoxContainer" unique_id=1049523975]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(10, 10)
 layout_mode = 2
@@ -108,7 +109,7 @@ size_flags_horizontal = 4
 size_flags_vertical = 4
 theme_override_styles/panel = SubResource("StyleBoxFlat_inh3s")
 
-[node name="AIScoreLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/AIScoreContainer" unique_id=119554800]
+[node name="PlayerBScoreLabel" type="Label" parent="MarginContainer/ScoreContainer/HBoxContainer/PlayerBScoreContainer" unique_id=119554800]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 48
@@ -130,3 +131,37 @@ size_flags_vertical = 8
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
+
+[node name="PlayerAControl" type="Control" parent="MarginContainer" unique_id=1413100579]
+custom_minimum_size = Vector2(256, 24)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+
+[node name="PlayerAProgressBar" type="ProgressBar" parent="MarginContainer/PlayerAControl" unique_id=872223508]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+max_value = 10.0
+step = 1.0
+
+[node name="PlayerBControl" type="Control" parent="MarginContainer" unique_id=2122438681]
+custom_minimum_size = Vector2(256, 24)
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+
+[node name="PlayerBProgressBar" type="ProgressBar" parent="MarginContainer/PlayerBControl" unique_id=1857922162]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+max_value = 10.0
+step = 1.0

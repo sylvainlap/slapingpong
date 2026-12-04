@@ -24,11 +24,11 @@ var _flash_message: String = "":
 var _player_a_score: int = 0:
 	set(value):
 		_player_a_score = value
-		hud.set_player_score(_player_a_score)
+		hud.set_player_a_score(_player_a_score)
 var _player_b_score: int = 0:
 	set(value):
 		_player_b_score = value
-		hud.set_ai_score(_player_b_score)
+		hud.set_player_b_score(_player_b_score)
 var _camera_shake: float = 0.0
 
 @onready var camera_3d: Camera3D = $Camera3D
@@ -72,8 +72,13 @@ func _set_difficulty(difficulty: Globals.Difficulty) -> void:
 
 
 func _start_new_game() -> void:
+	# TODO: have a Player class, with score, name, progress... ?
 	_player_a_score = 0
 	_player_b_score = 0
+	# TODO: reset progress bar at each point ?
+	hud.reset_player_a_progress_bar()
+	hud.reset_player_b_progress_bar()
+	# TODO: make a coin toss
 	_server = Globals.TableSide.A
 	paddle_a.position = Vector3(0.0, paddle_a.y, paddle_a.depth_max * paddle_a.table_side)
 	paddle_b.position = Vector3(0.0, paddle_b.y, paddle_b.depth_max * paddle_b.table_side)
@@ -158,7 +163,7 @@ func _play_state(delta: float) -> void:
 		_try_hit_ball(paddle_b)
 
 
-func _choose_shot(table_side: int) -> Globals.Shot:
+func _choose_shot(table_side: Globals.TableSide) -> Globals.Shot:
 	if table_side == Globals.TableSide.A:
 		return mouse_controller.choose_shot()
 	if table_side == Globals.TableSide.B:
@@ -275,6 +280,12 @@ func _try_hit_ball(paddle: Paddle) -> void:
 
 		ball.hit_count += 1
 		ball.last_hitter_side = paddle.table_side
+
+		if ball.last_hitter_side == Globals.TableSide.A:
+			hud.fill_player_a_progress_bar()
+		elif ball.last_hitter_side == Globals.TableSide.B:
+			hud.fill_player_b_progress_bar()
+
 		ball.reset_bounce()
 
 		paddle.swing(shot)
@@ -310,7 +321,7 @@ func _on_play_local() -> void:
 
 
 func _on_player_name_updated(player_name: String) -> void:
-	hud.set_player_name(player_name)
+	hud.set_player_a_name(player_name)
 
 
 func _on_difficulty_updated(difficulty: Globals.Difficulty) -> void:
