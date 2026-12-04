@@ -14,7 +14,7 @@ func _ready() -> void:
 	_serve_timer = serve_delay
 
 
-func get_target_position(_is_serving: bool, ball: Ball, has_bounced: bool) -> Vector3:
+func get_target_position(_is_serving: bool, ball: Ball) -> Vector3:
 	_target_position = Vector3(0.0, 0.0, paddle.depth_max * paddle.table_side)
 
 	var is_ball_incoming: bool = signf(ball.velocity.z) == paddle.table_side
@@ -25,7 +25,7 @@ func get_target_position(_is_serving: bool, ball: Ball, has_bounced: bool) -> Ve
 	_was_ball_incoming = is_ball_incoming
 
 	if is_ball_incoming:
-		_target_position = _predict_interception(ball, has_bounced)
+		_target_position = _predict_interception(ball)
 		_target_position.x += _error
 
 	_target_position = paddle.clamp_to_zone(_target_position)
@@ -51,42 +51,49 @@ func choose_shot() -> Globals.Shot:
 	return Globals.Shot.NORMAL
 
 
-func _predict_interception(ball: Ball, has_bounced: bool) -> Vector3:
+func apply_difficulty(difficulty: Globals.Difficulty) -> void:
+	# TODO: update FAULT_PROBABILITIES for IA ?
+	match difficulty:
+		Globals.Difficulty.EASY:
+			paddle.speed = 2.0
+			max_positioning_error = 0.3
+		Globals.Difficulty.NORMAL:
+			paddle.speed = 4.0
+			max_positioning_error = 0.15
+		Globals.Difficulty.DIFFICULT:
+			paddle.speed = 8.0
+			max_positioning_error = 0.05
+
+
+func _predict_interception(ball: Ball) -> Vector3:
+	var side: float = paddle.table_side
 	var predicted_position: Vector3 = ball.position
 	var predicted_velocity: Vector3 = ball.velocity
-	var step: float = 1.0 / 60.0
-	var best_interception: Vector3 = Vector3(
-		predicted_position.x, 0.0, paddle.depth_max * paddle.table_side
-	)
+	var has_bounced: bool = ball.last_bounce_side == paddle.table_side
+	var step: float = 1.0 / Engine.physics_ticks_per_second
+	var interception: Vector3 = Vector3(ball.position.x, 0.0, paddle.depth_max * side)
 
 	for i in 180:
 		predicted_velocity.y += ball.gravity * step
 		predicted_position += predicted_velocity * step
-		var depth: float = predicted_position.z * paddle.table_side
 
 		if ball.is_landing_on_table(predicted_position, predicted_velocity):
-			predicted_position.y = ball.RADIUS
-			predicted_velocity.y = -predicted_velocity.y * ball.bounce_restitution
+			predicted_position.y = Ball.RADIUS
+			predicted_velocity.y *= -ball.bounce_restitution
 			predicted_velocity.x *= ball.bounce_damping
 			predicted_velocity.z *= ball.bounce_damping
-			if predicted_position.z * paddle.table_side > 0.0:
+			if predicted_position.z * side > 0.0:
 				if has_bounced:
 					break
 				has_bounced = true
 
-		var is_reachable: bool = (
-			has_bounced
-			and predicted_position.y >= 0.0
-			and predicted_position.y <= 0.5
-			and depth > 0.25
-		)
-
-		if is_reachable:
-			best_interception = Vector3(predicted_position.x, 0.0, predicted_position.z)
-			if depth >= 1.3:
-				return best_interception
-
-		if depth > 2.4 or predicted_position.y < -0.5:
+		var depth: float = predicted_position.z * side
+		if depth > paddle.depth_max or predicted_position.y < 0.0:
 			break
 
-	return best_interception
+		if has_bounced and depth >= paddle.depth_min and predicted_position.y <= 0.5:
+			interception = predicted_position
+			if depth >= 1.3:
+				break
+
+	return interception

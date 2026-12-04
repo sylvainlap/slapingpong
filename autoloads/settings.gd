@@ -1,13 +1,7 @@
 extends Node
 
 signal player_name_updated(player_name: String)
-signal difficulty_updated(difficulty: Difficulty)
-
-enum Difficulty {
-	EASY,
-	NORMAL,
-	DIFFICULT,
-}
+signal difficulty_updated(difficulty: Globals.Difficulty)
 
 const SETTINGS_FILE_PATH := "user://settings.cfg"
 
@@ -22,7 +16,7 @@ var volume: float = 0.8:
 var mouse_sensitivity: float = 0.002:
 	set(value):
 		mouse_sensitivity = value
-var difficulty: Difficulty = Difficulty.NORMAL:
+var difficulty: Globals.Difficulty = Globals.Difficulty.NORMAL:
 	set(value):
 		difficulty = value
 		difficulty_updated.emit(difficulty)

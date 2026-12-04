@@ -58,7 +58,7 @@ func _apply_settings() -> void:
 	Settings.player_name = player_name_line_edit.text
 	Settings.volume = volume_slider.value
 	Settings.mouse_sensitivity = mouse_sensitivity_slider.value
-	Settings.difficulty = difficulty_option_button.selected as Settings.Difficulty
+	Settings.difficulty = difficulty_option_button.selected as Globals.Difficulty
 	Settings.fullscreen = fullscreen_check_button.button_pressed
 	Settings.save_settings()
 

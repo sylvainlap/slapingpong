@@ -19,11 +19,38 @@ const RADIUS: float = 0.03
 var previous_position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
 var speed: float = 0.0
+var last_hitter_side: Globals.TableSide = Globals.TableSide.NONE
+var last_bounce_side: Globals.TableSide = Globals.TableSide.NONE
+var bounce_count: int = 0
+var hit_count: int = 0
 
 @onready var ball_mesh: MeshInstance3D = $BallMesh
 @onready var bounce_audio_stream_player_3d: AudioStreamPlayer3D = $BounceAudioStreamPlayer3D
 @onready var net_audio_stream_player_3d: AudioStreamPlayer3D = $NetAudioStreamPlayer3D
 @onready var explosion_particles_3d: GPUParticles3D = $ExplosionParticles3D
+
+
+func respawn() -> void:
+	ball_mesh.show()
+	velocity = Vector3.ZERO
+	speed = base_speed
+	last_hitter_side = Globals.TableSide.NONE
+	hit_count = 0
+
+
+func reset_bounce() -> void:
+	last_bounce_side = Globals.TableSide.NONE
+	bounce_count = 0
+
+
+func apply_difficulty(difficulty: Globals.Difficulty) -> void:
+	match difficulty:
+		Globals.Difficulty.EASY:
+			base_speed = 2.0
+		Globals.Difficulty.NORMAL:
+			base_speed = 3.0
+		Globals.Difficulty.DIFFICULT:
+			base_speed = 4.0
 
 
 func move(delta: float) -> void:
@@ -43,10 +70,20 @@ func bounce() -> Globals.TableSide:
 
 	bounce_audio_stream_player_3d.play()
 
-	if position.z > 0.0:
-		return Globals.TableSide.A
+	var side: Globals.TableSide
 
-	return Globals.TableSide.B
+	if position.z > 0.0:
+		side = Globals.TableSide.A
+	elif position.z < 0.0:
+		side = Globals.TableSide.B
+
+	if side == last_bounce_side:
+		bounce_count += 1
+	else:
+		last_bounce_side = side
+		bounce_count = 1
+
+	return side
 
 
 func is_landing_on_table(position_in: Vector3, velocity_in: Vector3) -> bool:
@@ -75,10 +112,6 @@ func hits_net() -> bool:
 			return true
 
 	return false
-
-
-func reset_speed() -> void:
-	speed = base_speed
 
 
 func apply_speed_multiplier(shot: Globals.Shot) -> void:
@@ -128,10 +161,6 @@ func explode() -> void:
 	velocity = Vector3.ZERO
 	ball_mesh.hide()
 	explosion_particles_3d.restart()
-
-
-func respawn() -> void:
-	ball_mesh.show()
 
 
 func _launch_towards(target: Vector3) -> void:

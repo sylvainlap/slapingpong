@@ -6,13 +6,14 @@ enum State { SERVE, PLAY, POINT, GAMEOVER }
 const FAULT_PROBABILITIES := {
 	# OUT, NET
 	Globals.Shot.NORMAL: [0.05, 0.05],
-	Globals.Shot.SMASH: [0.2, 0.05],
+	Globals.Shot.SMASH: [0.1, 0.05],
 	Globals.Shot.DROP: [0.05, 0.1],
 }
 
 @export var points_to_win: int = 11
 @export var serve_ball_height: float = 0.25
 @export var serve_flight_time: float = 0.95
+@export var serve_speed: float = 3.0
 @export var camera_shake_intensity: float = 0.03
 
 var _state: State = State.SERVE
@@ -29,10 +30,6 @@ var _flash_message: String = "":
 	set(value):
 		_flash_message = value
 		hud.set_flash_message(_flash_message)
-var _last_hitter: Globals.TableSide = Globals.TableSide.NONE
-var _has_served_bounced: bool = false
-var _has_bounced: bool = false
-var _hit_count: int = 0
 var _player_a_score: int = 0:
 	set(value):
 		_player_a_score = value
@@ -50,7 +47,6 @@ var _camera_shake: float = 0.0
 @onready var score_audio_stream_player_3d: AudioStreamPlayer3D = $ScoreAudioStreamPlayer3D
 @onready var hud: Hud = $Hud
 @onready var menu: Menu = $Menu
-# TODO: ca marche la si je veux faire jouer 2 IA l'un contre l'autre ?
 @onready var mouse_controller: MouseController = $Controllers/MouseController
 @onready var ai_controller: AIController = $Controllers/AIController
 
@@ -66,6 +62,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_update_paddle_a(delta)
 	_update_paddle_b(delta)
+	_update_camera(delta)
 
 	match _state:
 		State.SERVE:
@@ -77,24 +74,11 @@ func _physics_process(delta: float) -> void:
 		State.GAMEOVER:
 			_game_over_state(delta)
 
-	_update_visuals(delta)
 
-
-func _set_difficulty(difficulty: Settings.Difficulty) -> void:
-	# TODO: changer les probas de faute pour l'IA ?
-	match difficulty:
-		Settings.Difficulty.EASY:
-			paddle_a.hitbox_width = 0.6
-			ai_controller.max_positioning_error = 0.3
-			ai_controller.paddle.speed = 1.0
-		Settings.Difficulty.NORMAL:
-			paddle_a.hitbox_width = 0.4
-			ai_controller.max_positioning_error = 0.15
-			ai_controller.paddle.speed = 2.0
-		Settings.Difficulty.DIFFICULT:
-			paddle_a.hitbox_width = 0.2
-			ai_controller.max_positioning_error = 0.05
-			ai_controller.paddle.speed = 4.0
+func _set_difficulty(difficulty: Globals.Difficulty) -> void:
+	ball.apply_difficulty(difficulty)
+	mouse_controller.apply_difficulty(difficulty)
+	ai_controller.apply_difficulty(difficulty)
 
 
 func _start_new_game() -> void:
@@ -108,11 +92,7 @@ func _start_new_game() -> void:
 
 func _reset_serve() -> void:
 	_state = State.SERVE
-	_last_hitter = Globals.TableSide.NONE
-	_has_served_bounced = false
-	_has_bounced = false
-	_hit_count = 0
-	ball.velocity = Vector3.ZERO
+	ball.reset_bounce()
 	ball.respawn()
 
 	if _server == Globals.local_side:
@@ -134,17 +114,16 @@ func _serve_state(delta: float) -> void:
 
 func _launch_serve(paddle: Paddle) -> void:
 	_status_message = ""
-	ball.reset_speed()
 
 	var target_x: float = randf_range(-0.5, 0.5)
 	var target_direction: float = Globals.opponent(paddle.table_side)
 	ball.velocity = Vector3(
-		(target_x - paddle.position.x) / serve_flight_time, 0.0, target_direction * ball.speed
+		(target_x - paddle.position.x) / serve_flight_time, 0.0, target_direction * serve_speed
 	)
 
 	paddle.swing(Globals.Shot.NORMAL)
 
-	_last_hitter = paddle.table_side
+	ball.last_hitter_side = paddle.table_side
 	_state = State.PLAY
 
 
@@ -153,29 +132,22 @@ func _play_state(delta: float) -> void:
 
 	# net
 	if ball.hits_net():
-		_end_point(-_last_hitter, "Filet !")
+		_end_point(Globals.opponent(ball.last_hitter_side), "Filet !")
 		return
 
 	# bounced
 	var bounced: Globals.TableSide = ball.bounce()
 	if bounced != Globals.TableSide.NONE:
-		if bounced == _last_hitter:
-			if not _has_served_bounced:
-				_has_served_bounced = true
-			else:
-				_end_point(-_last_hitter, "Faute !")
-		elif _has_bounced:
-			_end_point(_last_hitter, "Faute !")
-		else:
-			_has_bounced = true
+		if ball.bounce_count > 1 or (bounced == ball.last_hitter_side and ball.hit_count > 0):
+			_end_point(Globals.opponent(bounced), "Faute !")
 		return
 
 	# out
 	if ball.is_out():
-		if _has_bounced:
-			_end_point(_last_hitter, "Raté !")
+		if ball.last_bounce_side == Globals.opponent(ball.last_hitter_side):
+			_end_point(ball.last_hitter_side, "Raté !")
 		else:
-			_end_point(-_last_hitter, "Dehors !")
+			_end_point(Globals.opponent(ball.last_hitter_side), "Dehors !")
 		return
 
 	# shot
@@ -254,19 +226,18 @@ func _update_server() -> void:
 
 func _update_paddle_a(delta: float) -> void:
 	var is_serving: bool = _state == State.SERVE and _server == paddle_a.table_side
-	var target_position: Vector3 = mouse_controller.get_target_position(
-		is_serving, ball, _has_bounced
-	)
+	var target_position: Vector3 = mouse_controller.get_target_position(is_serving, ball)
 	paddle_a.move(target_position, delta)
 
 
 func _update_paddle_b(delta: float) -> void:
 	var is_serving: bool = _state == State.SERVE and _server == paddle_b.table_side
-	var target_position: Vector3 = ai_controller.get_target_position(is_serving, ball, _has_bounced)
+	var target_position: Vector3 = ai_controller.get_target_position(is_serving, ball)
 	paddle_b.move(target_position, delta)
 
 
-func _update_visuals(delta: float) -> void:
+# TODO: move in camera.gd ?
+func _update_camera(delta: float) -> void:
 	camera_3d.position.x = lerpf(camera_3d.position.x, ball.position.x * 0.15, delta * 2.0)
 	camera_3d.look_at(Vector3(0, 0.05, 0))
 
@@ -276,7 +247,7 @@ func _update_visuals(delta: float) -> void:
 
 
 func _try_hit_ball(paddle: Paddle) -> void:
-	if _has_bounced and paddle.is_in_reach(ball.position):
+	if ball.last_bounce_side == paddle.table_side and paddle.is_in_reach(ball.position):
 		var shot: Globals.Shot = _choose_shot(paddle.table_side)
 
 		var hit_offset_ratio: float = (
@@ -309,9 +280,9 @@ func _try_hit_ball(paddle: Paddle) -> void:
 				_flash_message = "Smash !"
 				_camera_shake = camera_shake_intensity
 
-		_hit_count += 1
-		_last_hitter = paddle.table_side
-		_has_bounced = false
+		ball.hit_count += 1
+		ball.last_hitter_side = paddle.table_side
+		ball.reset_bounce()
 
 		paddle.swing(shot)
 
@@ -349,5 +320,5 @@ func _on_player_name_updated(player_name: String) -> void:
 	hud.set_player_name(player_name)
 
 
-func _on_difficulty_updated(difficulty: Settings.Difficulty) -> void:
+func _on_difficulty_updated(difficulty: Globals.Difficulty) -> void:
 	_set_difficulty(difficulty)
