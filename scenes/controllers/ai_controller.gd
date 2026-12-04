@@ -58,10 +58,10 @@ func apply_difficulty(difficulty: Globals.Difficulty) -> void:
 			paddle.speed = 2.0
 			max_positioning_error = 0.3
 		Globals.Difficulty.NORMAL:
-			paddle.speed = 4.0
+			paddle.speed = 3.0
 			max_positioning_error = 0.15
 		Globals.Difficulty.DIFFICULT:
-			paddle.speed = 8.0
+			paddle.speed = 6.0
 			max_positioning_error = 0.05
 
 

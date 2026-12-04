@@ -3,17 +3,8 @@ extends Node3D
 
 enum State { SERVE, PLAY, POINT, GAMEOVER }
 
-const FAULT_PROBABILITIES := {
-	# OUT, NET
-	Globals.Shot.NORMAL: [0.05, 0.05],
-	Globals.Shot.SMASH: [0.1, 0.05],
-	Globals.Shot.DROP: [0.05, 0.1],
-}
-
 @export var points_to_win: int = 11
 @export var serve_ball_height: float = 0.25
-@export var serve_flight_time: float = 0.95
-@export var serve_speed: float = 3.0
 @export var camera_shake_intensity: float = 0.03
 
 var _state: State = State.SERVE
@@ -76,7 +67,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _set_difficulty(difficulty: Globals.Difficulty) -> void:
-	ball.apply_difficulty(difficulty)
 	mouse_controller.apply_difficulty(difficulty)
 	ai_controller.apply_difficulty(difficulty)
 
@@ -115,11 +105,14 @@ func _serve_state(delta: float) -> void:
 func _launch_serve(paddle: Paddle) -> void:
 	_status_message = ""
 
-	var target_x: float = randf_range(-0.5, 0.5)
-	var target_direction: float = Globals.opponent(paddle.table_side)
-	ball.velocity = Vector3(
-		(target_x - paddle.position.x) / serve_flight_time, 0.0, target_direction * serve_speed
+	# TODO: move to ball.gd ?
+	var bounce_point: Vector3 = Vector3(
+		paddle.position.x, 0.0, randf_range(0.5, 0.9) * paddle.table_side
 	)
+	var target: Vector3 = Vector3(
+		randf_range(-0.5, 0.5), 0.0, randf_range(0.5, 1.1) * Globals.opponent(paddle.table_side)
+	)
+	ball.aim_serve(bounce_point, target)
 
 	paddle.swing(Globals.Shot.NORMAL)
 
@@ -257,7 +250,7 @@ func _try_hit_ball(paddle: Paddle) -> void:
 
 		var outcome: Globals.Outcome = _choose_outcome(shot)
 
-		ball.apply_speed_multiplier(shot)
+		print("shot: " + str(shot))
 
 		match shot:
 			Globals.Shot.NORMAL:
@@ -288,11 +281,11 @@ func _try_hit_ball(paddle: Paddle) -> void:
 
 		match outcome:
 			Globals.Outcome.IN:
-				ball.aim_over_net(target)
+				ball.aim_over_net(target, Globals.NET_MARGINS[shot])
 			# TODO: OUT_LEFT, OUT_RIGHT, OUT_DEPTH ?
 			Globals.Outcome.OUT:
 				target.z = (Table.HALF_LENGTH + 0.4) * Globals.opponent(paddle.table_side)
-				ball.aim_over_net(target)
+				ball.aim_over_net(target, Globals.NET_MARGINS[shot])
 			Globals.Outcome.NET:
 				ball.aim_into_net(target)
 
@@ -300,8 +293,8 @@ func _try_hit_ball(paddle: Paddle) -> void:
 func _choose_outcome(shot: Globals.Shot) -> Globals.Outcome:
 	var outcome: Globals.Outcome = Globals.Outcome.IN
 	var dice: float = randf()
-	var out_probability: float = FAULT_PROBABILITIES[shot][0]
-	var net_probability: float = FAULT_PROBABILITIES[shot][1]
+	var out_probability: float = Globals.FAULT_PROBABILITIES[shot][0]
+	var net_probability: float = Globals.FAULT_PROBABILITIES[shot][1]
 
 	if dice < out_probability:
 		outcome = Globals.Outcome.OUT
