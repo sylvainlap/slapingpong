@@ -105,14 +105,14 @@ func _serve_state(delta: float) -> void:
 func _launch_serve(paddle: Paddle) -> void:
 	_status_message = ""
 
-	# TODO: move to ball.gd ?
-	var bounce_point: Vector3 = Vector3(
-		paddle.position.x, 0.0, randf_range(0.5, 0.9) * paddle.table_side
+	var target_x: float = clampf(
+		paddle.position.x + randf_range(-0.1, 0.1),
+		-Table.HALF_WIDTH + 0.15,
+		Table.HALF_WIDTH - 0.15
 	)
-	var target: Vector3 = Vector3(
-		randf_range(-0.5, 0.5), 0.0, randf_range(0.5, 1.1) * Globals.opponent(paddle.table_side)
-	)
-	ball.aim_serve(bounce_point, target)
+	var target_z: float = randf_range(0.68, 0.72) * paddle.table_side
+	var target: Vector3 = Vector3(target_x, Ball.RADIUS, target_z)
+	ball.aim_serve(target)
 
 	paddle.swing(Globals.Shot.NORMAL)
 

@@ -19,7 +19,6 @@ var last_hitter_side: Globals.TableSide = Globals.TableSide.NONE
 var last_bounce_side: Globals.TableSide = Globals.TableSide.NONE
 var bounce_count: int = 0
 var hit_count: int = 0
-var serve_target: Vector3 = Vector3.ZERO
 
 @onready var ball_mesh: MeshInstance3D = $BallMesh
 @onready var bounce_audio_stream_player_3d: AudioStreamPlayer3D = $BounceAudioStreamPlayer3D
@@ -70,11 +69,6 @@ func bounce() -> Globals.TableSide:
 		last_bounce_side = side
 		bounce_count = 1
 
-	# first bounce on serve
-	if not serve_target == Vector3.ZERO:
-		aim_over_net(serve_target, Globals.NET_MARGINS[Globals.Shot.NORMAL])
-		serve_target = Vector3.ZERO
-
 	return side
 
 
@@ -106,19 +100,23 @@ func hits_net() -> bool:
 	return false
 
 
+func aim_serve(target: Vector3) -> void:
+	_launch_towards(target)
+
+
 func aim_over_net(target: Vector3, net_margin: float) -> void:
 	var to_net: float = absf(position.z)
 	var after_net: float = absf(target.z)
-
-	var y_line: float = lerpf(position.y, RADIUS, to_net / (to_net + after_net))
+	var y_if_line: float = lerpf(position.y, RADIUS, to_net / (to_net + after_net))
 	var y_at_net: float = Table.NET_HEIGHT + RADIUS + net_margin
 
-	# chute libre : y(t) = y0 + v.t + 1/2.g.t²
-	# au niveau de la table, y(t) = RADIUS, avec t = (to_net + after_net) / speed
-	# au filet, y(t) = y_at_net, avec t = to_net / speed
-	# donc speed = sqrt(1/2.|g|.to_net.after_net / (y_filet - y_line))
-	var arc: float = maxf(y_at_net - y_line, 0.01)
-	speed = minf(sqrt(-0.5 * gravity * to_net * after_net / arc), max_speed)
+	# parabole : arc(t) = 1/2·g·t·(T − t)
+	# au filet, t = to_net / speed et T − t = after_net / speed
+	# ce qui nous donne arc = 1/2·g·to_net·after_net / speed²
+	# donc speed = racine de 1/2·g·to_net·after_net / arc
+	var arc: float = y_at_net - y_if_line
+	speed = sqrt(0.5 * -gravity * to_net * after_net / maxf(arc, 0.01))
+	speed = minf(speed, max_speed)
 	print("speed: " + str(speed))
 
 	_launch_towards(Vector3(target.x, RADIUS, target.z))
@@ -127,15 +125,9 @@ func aim_over_net(target: Vector3, net_margin: float) -> void:
 func aim_into_net(target: Vector3) -> void:
 	var to_net: float = absf(position.z)
 	var after_net: float = absf(target.z)
-
 	var x_at_net: float = lerpf(position.x, target.x, to_net / (to_net + after_net))
 
 	_launch_towards(Vector3(x_at_net, Table.NET_HEIGHT * 0.5, 0.0))
-
-
-func aim_serve(bounce_point: Vector3, target: Vector3) -> void:
-	_launch_towards(Vector3(bounce_point.x, RADIUS, bounce_point.z))
-	serve_target = target
 
 
 func explode() -> void:
